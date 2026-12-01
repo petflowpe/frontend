@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Scissors, Plus, Edit2, Trash2, Clock, DollarSign, Settings, Tag, MapPin, Coins, Ruler, AlertCircle, Info, PawPrint, Loader2 } from 'lucide-react';
 import { useProducts } from '../hooks/useProducts';
 import { useServices } from '../hooks/useServices';
+import { EntityTagsBar } from './tags/EntityTagsBar';
 import { useCategories } from '../hooks/useCategories';
 import { useAreas } from '../hooks/useAreas';
 import { useAuth } from '../context/AuthContext';
@@ -268,7 +269,19 @@ export function Services() {
               </Badge>
             )}
           </div>
-          <p className="text-sm text-muted-foreground mb-3">{service.description}</p>
+          <p className="text-sm text-muted-foreground mb-2">{service.description}</p>
+          {service.id && (
+            <div className="mb-3">
+              <EntityTagsBar
+                entityType="service"
+                entityId={service.id}
+                entityName={service.name}
+                compact
+                showTitle={false}
+                triggerOpenAlerts={false}
+              />
+            </div>
+          )}
           
           {/* Pricing grid */}
           {service.pricingBySize && (

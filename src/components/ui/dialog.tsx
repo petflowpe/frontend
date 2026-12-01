@@ -86,6 +86,9 @@ const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
 >(({ className, children, style, onPointerDownOutside, onInteractOutside, onFocusOutside, ...props }, ref) => {
+  // Si el modal define su propio max-w-* (p.ej. max-w-4xl, max-w-5xl, max-w-[95vw]),
+  // NO aplicar sm:max-w-lg para evitar aplastarlo a 512px en escritorio.
+  const hasCustomMaxWidth = typeof className === "string" && /\b(?:sm:|md:|lg:|xl:)?!?max-w-/.test(className);
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -99,7 +102,8 @@ const DialogContent = React.forwardRef<
           ...style,
         }}
         className={cn(
-          "bg-background fixed top-[50%] left-[50%] z-[2001] grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-2xl duration-200 sm:max-w-lg",
+          "bg-background fixed top-[50%] left-[50%] z-[2001] grid w-full max-w-[calc(100%-2rem)] max-h-[92vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-2xl duration-200",
+          !hasCustomMaxWidth && "sm:max-w-lg",
           className,
         )}
         onPointerDownOutside={(event) => {

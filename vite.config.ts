@@ -60,6 +60,37 @@
     build: {
       target: 'esnext',
       outDir: 'build',
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('node_modules/xlsx/')) {
+              return 'vendor-xlsx';
+            }
+            if (id.includes('node_modules/leaflet/')) {
+              return 'vendor-leaflet';
+            }
+            if (id.includes('node_modules/@sentry/')) {
+              return 'vendor-sentry';
+            }
+            if (id.includes('node_modules/lucide-react/')) {
+              return 'vendor-icons';
+            }
+            if (id.includes('node_modules/@radix-ui/')) {
+              return 'vendor-radix';
+            }
+            if (id.includes('node_modules/motion/') || id.includes('node_modules/framer-motion/')) {
+              return 'vendor-motion';
+            }
+            if (id.includes('node_modules/d3-') || id.includes('node_modules/victory-vendor/')) {
+              return 'vendor-d3';
+            }
+            if (id.includes('node_modules/date-fns/') || id.includes('node_modules/zod/')) {
+              return 'vendor-utils';
+            }
+          },
+        },
+      },
     },
     server: {
       port: 3000,

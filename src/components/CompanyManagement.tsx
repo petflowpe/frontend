@@ -1,7 +1,24 @@
 import { useState, useEffect } from 'react';
-import { Building2, Plus, Clock, Save, Edit, Loader2, MapPin } from 'lucide-react';
+import {
+  Building2,
+  Plus,
+  Clock,
+  Save,
+  Edit,
+  Loader2,
+  MapPin,
+  Briefcase,
+  Globe,
+  Shield,
+  Truck,
+} from 'lucide-react';
 import { BranchesConfigModal } from './users/BranchesConfigModal';
 import { CompanyOnboardingWizard } from './onboarding/CompanyOnboardingWizard';
+import {
+  CompanyBusinessPricingPanel,
+  CompanySystemPanel,
+  CompanySecurityPanel,
+} from './company/CompanyBusinessSystemPanels';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -47,6 +64,7 @@ export function CompanyManagement({ currentUser = null }: CompanyManagementProps
   } = useCompanies();
 
   const [showForm, setShowForm] = useState(false);
+  const [activeSection, setActiveSection] = useState<'companies' | 'business' | 'system' | 'security'>('companies');
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [editingCompany, setEditingCompany] = useState<Company | null>(null);
   const [showHours, setShowHours] = useState<Company | null>(null);
@@ -167,21 +185,46 @@ export function CompanyManagement({ currentUser = null }: CompanyManagementProps
     }));
   };
 
+  const companyNavItems = [
+    {
+      id: 'companies' as const,
+      label: canCreateCompany ? 'Empresas y Unidades' : 'Mi Empresa y Unidades',
+      desc: 'Datos fiscales, RUC, unidades vehiculares y horarios',
+      icon: Building2,
+    },
+    {
+      id: 'business' as const,
+      label: 'Negocio y Tarifas',
+      desc: 'Operación comercial, IGV, moneda y descuentos',
+      icon: Briefcase,
+    },
+    {
+      id: 'system' as const,
+      label: 'Sistema y Respaldos',
+      desc: 'Idioma, zona horaria, formatos y backups',
+      icon: Globe,
+    },
+    {
+      id: 'security' as const,
+      label: 'Seguridad',
+      desc: 'Sesiones, contraseñas, 2FA y accesos',
+      icon: Shield,
+    },
+  ];
+
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Building2 className="h-8 w-8 text-blue-600" />
-            {canCreateCompany ? 'Empresas' : 'Mi empresa'}
+          <h1 className="text-2xl font-bold flex items-center gap-2.5">
+            <Building2 className="h-7 w-7 text-blue-600" />
+            {canCreateCompany ? 'Gestión de Empresas' : 'Mi Empresa'}
           </h1>
-          {!canCreateCompany && (
-            <p className="text-sm text-muted-foreground mt-1">
-              Administra los datos, sedes y horarios de tu empresa.
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground mt-1">
+            Administra empresas, unidades vehiculares, reglas del negocio, sistema y seguridad corporativa.
+          </p>
         </div>
-        {canCreateCompany && (
+        {canCreateCompany && activeSection === 'companies' && (
           <Button onClick={openCreate}>
             <Plus className="h-4 w-4 mr-2" />
             Alta de empresa
@@ -189,55 +232,135 @@ export function CompanyManagement({ currentUser = null }: CompanyManagementProps
         )}
       </div>
 
-      {loading ? (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-        </div>
-      ) : (
-        <div className={`grid gap-4 ${canCreateCompany ? 'md:grid-cols-2 lg:grid-cols-3' : 'max-w-xl'}`}>
-          {companies.length === 0 ? (
-            <Card className="p-6 text-center text-muted-foreground">
-              No hay empresas disponibles para tu cuenta.
-            </Card>
-          ) : companies.map((c) => (
-            <Card key={c.id} className="p-4 border border-border/80 bg-card shadow-sm">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="font-semibold">{c.razon_social}</p>
-                  <p className="text-sm text-muted-foreground">{c.ruc}</p>
-                  {c.booking_slug && (
-                    <p className="text-xs text-cyan-700 mt-1 font-mono">/{c.booking_slug}</p>
-                  )}
-                  {c.distrito && (
-                    <p className="text-xs text-muted-foreground mt-1">{c.distrito}, {c.provincia}</p>
-                  )}
+      <div
+        className="w-full"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start' }}
+      >
+        {/* Sidebar interno */}
+        <aside
+          className="space-y-1.5"
+          style={{ flex: '0 0 260px', maxWidth: '100%' }}
+        >
+          {companyNavItems.map((item) => {
+            const IconComp = item.icon;
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveSection(item.id)}
+                className={`w-full text-left px-3.5 py-3 rounded-xl border transition flex items-start gap-3 ${
+                  active
+                    ? 'bg-primary/15 border-primary/40 text-foreground shadow-xs'
+                    : 'bg-card/60 border-border/40 hover:bg-muted/60 text-foreground'
+                }`}
+              >
+                <IconComp
+                  className={`w-4 h-4 mt-0.5 shrink-0 ${active ? 'text-primary' : 'text-muted-foreground'}`}
+                />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold leading-tight">{item.label}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">{item.desc}</div>
                 </div>
-                <div className="flex gap-1">
-                  <Button variant="outline" size="sm" onClick={() => openEdit(c)} title="Editar empresa">
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setBranchesTarget(c)}
-                    title="Configurar sedes / sucursales"
-                  >
-                    <MapPin className="h-4 w-4 text-cyan-500" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => openWorkingHours(c)}
-                    title="Horarios laborales"
-                  >
-                    <Clock className="h-4 w-4" />
-                  </Button>
+              </button>
+            );
+          })}
+        </aside>
+
+        {/* Contenido */}
+        <div style={{ flex: '1 1 560px', minWidth: 0, width: '100%' }}>
+          {activeSection === 'companies' && (
+            <>
+              {loading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                 </div>
-              </div>
-            </Card>
-          ))}
+              ) : (
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: canCreateCompany
+                      ? 'repeat(auto-fill, minmax(340px, 1fr))'
+                      : 'minmax(0, 680px)',
+                    gap: '16px',
+                    width: '100%',
+                  }}
+                >
+                  {companies.length === 0 ? (
+                    <Card className="p-6 text-center text-muted-foreground xl:col-span-2">
+                      No hay empresas disponibles para tu cuenta.
+                    </Card>
+                  ) : companies.map((c) => (
+                    <Card key={c.id} className="w-full p-5 border border-border/80 bg-card shadow-sm flex flex-col justify-between gap-4">
+                      <div className="flex justify-between items-start gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <p className="font-semibold text-base truncate">{c.razon_social}</p>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                                c.activo !== false
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : 'bg-slate-100 text-slate-500 border border-slate-200'
+                              }`}
+                            >
+                              {c.activo !== false ? 'Activa' : 'Inactiva'}
+                            </span>
+                          </div>
+                          <p className="text-sm text-muted-foreground font-mono mt-0.5">RUC: {c.ruc}</p>
+                          {c.booking_slug && (
+                            <p className="text-xs text-cyan-700 dark:text-cyan-400 mt-1 font-mono">
+                              Portal: /{c.booking_slug}
+                            </p>
+                          )}
+                          {c.distrito && (
+                            <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                              <MapPin className="w-3 h-3" />
+                              {c.distrito}, {c.provincia}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-3 border-t border-border/60">
+                        <Button variant="outline" size="sm" onClick={() => openEdit(c)}>
+                          <Edit className="h-3.5 w-3.5 mr-1.5" />
+                          Editar datos
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setBranchesTarget(c)}
+                        >
+                          <Truck className="h-3.5 w-3.5 mr-1.5 text-cyan-600" />
+                          Unidades Vehiculares
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => openWorkingHours(c)}
+                        >
+                          <Clock className="h-3.5 w-3.5 mr-1.5" />
+                          Horarios
+                        </Button>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+
+          {activeSection === 'business' && (
+            <CompanyBusinessPricingPanel companyId={currentUser?.companyId ?? companies[0]?.id ?? 1} />
+          )}
+          {activeSection === 'system' && (
+            <CompanySystemPanel companyId={currentUser?.companyId ?? companies[0]?.id ?? 1} />
+          )}
+          {activeSection === 'security' && (
+            <CompanySecurityPanel companyId={currentUser?.companyId ?? companies[0]?.id ?? 1} />
+          )}
         </div>
-      )}
+      </div>
 
       <CompanyOnboardingWizard
         open={showOnboarding}

@@ -42,6 +42,8 @@ import { Label } from './ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { Separator } from './ui/separator';
 import { toast } from 'sonner';
+import { apiClient } from '../utils/api/client';
+import { useCompanies } from '../hooks/useCompanies';
 import { Alert, AlertDescription, AlertTitle } from './ui/alert';
 import {
   Dialog,
@@ -84,10 +86,35 @@ export function NotificationsImproved({ onNavigate }: NotificationsImprovedProps
 
   const api = useNotificationsApi();
   const ctx = useNotifications();
+  const { companies } = useCompanies();
+  const companyId = companies[0]?.id ?? 1;
+  const [savingSettings, setSavingSettings] = useState(false);
 
   useEffect(() => {
     api.fetchNotifications();
   }, []);
+
+  useEffect(() => {
+    if (!companyId) return;
+    apiClient
+      .get<{ success?: boolean; data?: any }>(`/companies/${companyId}/config/notification_settings`)
+      .then((res) => {
+        const cfg = (res as any)?.data ?? res;
+        if (cfg && typeof cfg === 'object' && (cfg.channels || cfg.types || cfg.priorities)) {
+          setNotificationSettings((prev) => ({
+            ...prev,
+            ...cfg,
+            channels: { ...prev.channels, ...(cfg.channels || {}) },
+            types: { ...prev.types, ...(cfg.types || {}) },
+            priorities: { ...prev.priorities, ...(cfg.priorities || {}) },
+            schedule: { ...prev.schedule, ...(cfg.schedule || {}) },
+          }));
+        }
+      })
+      .catch(() => {
+        // Usar valores por defecto si aún no hay configuración guardada
+      });
+  }, [companyId]);
 
   useEffect(() => {
     setUseApi(api.notifications.length > 0);
@@ -210,10 +237,19 @@ export function NotificationsImproved({ onNavigate }: NotificationsImprovedProps
     }
   };
 
-  const handleSaveSettings = () => {
-    // Aquí se guardaría en backend/localStorage
-    toast.success('Preferencias de notificación actualizadas');
-    setOpenSettings(false);
+  const handleSaveSettings = async () => {
+    setSavingSettings(true);
+    try {
+      await apiClient.put(`/companies/${companyId}/config/notification_settings`, {
+        config: notificationSettings,
+      });
+      toast.success('Preferencias de notificación guardadas en el servidor');
+      setOpenSettings(false);
+    } catch (e: any) {
+      toast.error(e?.message || 'No se pudieron guardar las preferencias');
+    } finally {
+      setSavingSettings(false);
+    }
   };
 
   // Contadores

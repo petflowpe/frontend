@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { apiClient } from '../utils/api/client';
 import { API } from '../utils/api/endpoints';
 import { toast } from 'sonner';
+import { notifyDataChanged, subscribeDataChanged } from '../services/eventBus';
 
 export interface CashSession {
   id: number;
@@ -85,6 +86,7 @@ export function useCashRegister(
   const [daySummary, setDaySummary] = useState<DaySummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [summaryLoading, setSummaryLoading] = useState(false);
+  const [closing, setClosing] = useState(false);
 
   const vehicleParam = vehicleId === '' || vehicleId == null ? undefined : Number(vehicleId);
 
@@ -137,20 +139,31 @@ export function useCashRegister(
     const session = unwrap(res);
     setCurrentSession(session);
     toast.success('Caja abierta');
+    notifyDataChanged('cash', { action: 'session-opened', id: session?.id });
     await fetchDaySummary();
     return session;
   };
 
   const closeSession = async (closingAmount: number, expectedCash: number, notes = '') => {
-    if (!currentSession) return;
-    await apiClient.post(API.cashSessions.close(currentSession.id), {
-      closing_amount: closingAmount,
-      expected_cash: expectedCash,
-      notes,
-    });
-    setCurrentSession(null);
-    toast.success('Caja cerrada');
-    await fetchDaySummary();
+    if (!currentSession || closing) return;
+    setClosing(true);
+    try {
+      await apiClient.post(API.cashSessions.close(currentSession.id), {
+        closing_amount: closingAmount,
+        expected_cash: expectedCash,
+        notes,
+      });
+      setCurrentSession(null);
+      toast.success('Caja cerrada');
+      notifyDataChanged('cash', { action: 'session-closed' });
+      await Promise.all([fetchActiveSession(), fetchDaySummary()]);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'No se pudo cerrar la caja';
+      toast.error(message);
+      throw err;
+    } finally {
+      setClosing(false);
+    }
   };
 
   const addMovement = async (data: {
@@ -169,6 +182,7 @@ export function useCashRegister(
       ...data,
     });
     toast.success(data.type === 'INCOME' ? 'Ingreso registrado' : 'Gasto registrado');
+    notifyDataChanged('cash', { action: 'movement-added', type: data.type });
     await fetchDaySummary();
     return unwrap(res);
   };
@@ -184,6 +198,8 @@ export function useCashRegister(
       cash_session_id: currentSession?.id,
     });
     toast.success('Cobro de cita registrado');
+    notifyDataChanged('payments', { action: 'appointment-paid', appointmentId });
+    notifyDataChanged('appointments', { action: 'payment-updated', appointmentId });
     await fetchDaySummary();
   };
 
@@ -195,11 +211,18 @@ export function useCashRegister(
     if (companyId) fetchDaySummary();
   }, [fetchDaySummary, companyId]);
 
+  useEffect(() => {
+    return subscribeDataChanged(['cash', 'payments', 'invoices'], () => {
+      if (companyId) void fetchDaySummary();
+    });
+  }, [companyId, fetchDaySummary]);
+
   return {
     currentSession,
     daySummary,
     loading,
     summaryLoading,
+    closing,
     openSession,
     closeSession,
     addMovement,

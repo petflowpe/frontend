@@ -9,6 +9,7 @@ import {
   Lock,
   Unlock,
   Phone,
+  Calendar,
   Settings as SettingsIcon,
   RefreshCw,
   Users,
@@ -173,7 +174,7 @@ export function UserListView({
             <div className="min-w-0 max-w-2xl">
               <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
                 <Users className="h-7 w-7 text-violet-500 sm:h-8 sm:w-8" />
-                <span>Gestión de Usuarios</span>
+                <span>Usuarios y Equipo</span>
               </h1>
               <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
@@ -354,7 +355,7 @@ export function UserListView({
                     <tr>
                       <th className="px-4 py-3 text-left font-medium">Usuario</th>
                       <th className="px-4 py-3 text-left font-medium">Rol</th>
-                      <th className="px-4 py-3 text-left font-medium">Sede(s)</th>
+                      <th className="px-4 py-3 text-left font-medium">Unidades Vehiculares</th>
                       <th className="px-4 py-3 text-left font-medium">Estado</th>
                       <th className="px-4 py-3 text-left font-medium">Último acceso</th>
                       <th className="px-4 py-3 text-right font-medium">Acciones</th>
@@ -367,13 +368,21 @@ export function UserListView({
                         <tr key={user.id} className="group transition-colors hover:bg-muted/30">
                           <td className="px-4 py-3">
                             <div className="flex items-center gap-3">
-                              <div
-                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${gradientForId(user.id)} text-sm font-bold text-white shadow-sm ring-2 ring-background`}
-                              >
-                                {initialsOf(user.name)}
-                              </div>
+                              {user.avatar ? (
+                                <img
+                                  src={user.avatar}
+                                  alt={user.name}
+                                  className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm ring-2 ring-background"
+                                />
+                              ) : (
+                                <div
+                                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${gradientForId(user.id)} text-sm font-bold text-white shadow-sm ring-2 ring-background`}
+                                >
+                                  {initialsOf(user.name)}
+                                </div>
+                              )}
                               <div className="min-w-0">
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
                                   <span className="truncate font-medium text-foreground">{user.name}</span>
                                   {isSelf ? (
                                     <Badge
@@ -383,13 +392,30 @@ export function UserListView({
                                       TÚ
                                     </Badge>
                                   ) : null}
+                                  {user.agendaEnabled ? (
+                                    <Badge
+                                      variant="outline"
+                                      className="h-5 border-emerald-400/50 bg-emerald-500/10 px-1.5 py-0 text-[10px] font-medium text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1"
+                                    >
+                                      <Calendar className="h-2.5 w-2.5" />
+                                      {user.workScheduleType === 'part_time' ? 'Parcial' : 'Completo'}
+                                    </Badge>
+                                  ) : null}
                                 </div>
                                 <div className="truncate text-xs text-muted-foreground">{user.email}</div>
-                                {user.documentNumber ? (
-                                  <div className="truncate text-[11px] font-mono text-muted-foreground/80">
-                                    {user.documentType ?? 'DOC'} · {user.documentNumber}
-                                  </div>
-                                ) : null}
+                                <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground/80">
+                                  {user.phone ? (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Phone className="h-2.5 w-2.5" />
+                                      {user.phone}
+                                    </span>
+                                  ) : null}
+                                  {user.documentNumber ? (
+                                    <span className="font-mono">
+                                      {user.documentType ?? 'DOC'} · {user.documentNumber}
+                                    </span>
+                                  ) : null}
+                                </div>
                               </div>
                             </div>
                           </td>
@@ -437,11 +463,19 @@ export function UserListView({
                   <Card key={user.id} className="border-border/60 p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-3">
-                        <div
-                          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${gradientForId(user.id)} text-sm font-bold text-white shadow-sm`}
-                        >
-                          {initialsOf(user.name)}
-                        </div>
+                        {user.avatar ? (
+                          <img
+                            src={user.avatar}
+                            alt={user.name}
+                            className="h-11 w-11 shrink-0 rounded-full object-cover shadow-sm"
+                          />
+                        ) : (
+                          <div
+                            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br ${gradientForId(user.id)} text-sm font-bold text-white shadow-sm`}
+                          >
+                            {initialsOf(user.name)}
+                          </div>
+                        )}
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <h3 className="truncate font-semibold text-foreground">{user.name}</h3>
@@ -555,14 +589,14 @@ function BranchesBadge({ user }: { user: User }) {
   if (count === 0) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-300">
-        Sin sedes
+        Sin unidades
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-300">
       <Building2 className="h-3 w-3" />
-      {count} sede{count === 1 ? '' : 's'}
+      {count} unidad{count === 1 ? '' : 'es'}
     </span>
   );
 }

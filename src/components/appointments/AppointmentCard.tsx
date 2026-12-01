@@ -5,6 +5,7 @@ import { Badge } from '../ui/badge';
 import { Tooltip } from '../ui/tooltip';
 import { Appointment } from '../../hooks/useAppointments';
 import { BookingSourceBadge } from './BookingSourceBadge';
+import { EntityTagsBar } from '../tags/EntityTagsBar';
 
 interface AppointmentCardProps {
   appointment: Appointment;
@@ -124,6 +125,17 @@ export function AppointmentCard({
                 <Phone className="h-4 w-4" />
                 <span>{appointment.phone || appointment.clientPhone}</span>
               </div>
+            </div>
+
+            <div className="mb-2.5">
+              <EntityTagsBar
+                entityType="appointment"
+                entityId={appointment.id}
+                entityName={appointment.client || appointment.clientName}
+                compact
+                showTitle={false}
+                triggerOpenAlerts={false}
+              />
             </div>
 
             {/* Vehículo Asignado */}

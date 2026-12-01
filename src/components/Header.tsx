@@ -101,7 +101,7 @@ export function Header({ activeTab, setActiveTab, onSearchOpen, currentUser, onS
       case 'routes': return 'Rutas y Navegación';
       case 'invoicing': return 'Comprobantes emitidos';
       case 'payments': return 'Gestión de Pagos';
-      case 'staff': return 'Gestión de Personal';
+      case 'staff': return 'Personal y Equipo';
       case 'cash-register': return 'Cierre de Caja';
       case 'kardex': return 'Kardex de Productos';
       case 'accounting': return 'Gestión Financiera';
@@ -110,7 +110,7 @@ export function Header({ activeTab, setActiveTab, onSearchOpen, currentUser, onS
       case 'notifications': return 'Centro de Notificaciones';
       case 'settings': return 'Configuración del Sistema';
       case 'companies': return 'Gestión de Empresas';
-      case 'users': return 'Gestión de Usuarios';
+      case 'users': return 'Personal y Equipo';
       case 'reviews': return 'Reviews y Testimonios';
       case 'appointment-confirmation': return 'Confirmación de Citas';
       case 'predictive-analytics': return 'Analytics Predictivo';
@@ -132,7 +132,7 @@ export function Header({ activeTab, setActiveTab, onSearchOpen, currentUser, onS
       case 'routes': return 'Optimiza las rutas de tus vehículos móviles';
       case 'invoicing': return 'Consulta boletas y facturas; emite citas desde Lista de citas o Caja';
       case 'payments': return 'Procesa pagos y administra cobros';
-      case 'staff': return 'Gestiona tu equipo de groomers profesionales';
+      case 'staff': return 'Gestiona usuarios, roles, horarios y equipo de trabajo';
       case 'cash-register': return 'Control de ingresos y gastos por vehículo';
       case 'kardex': return 'Control de inventario y movimientos de productos';
       case 'accounting': return 'Estados financieros, KPIs y análisis predictivo';
@@ -141,7 +141,7 @@ export function Header({ activeTab, setActiveTab, onSearchOpen, currentUser, onS
       case 'notifications': return 'Gestiona alertas y notificaciones del sistema';
       case 'settings': return 'Configura los parámetros de tu aplicación';
       case 'companies': return 'Administra empresas y horarios laborales';
-      case 'users': return 'Administra los usuarios del sistema';
+      case 'users': return 'Gestiona usuarios, roles, horarios y equipo de trabajo';
       case 'reviews': return 'Gestiona la retroalimentación de tus clientes';
       case 'appointment-confirmation': return 'Sistema de confirmación y recordatorios automáticos';
       case 'predictive-analytics': return 'Predicciones inteligentes con Machine Learning';

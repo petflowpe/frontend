@@ -1,205 +1,271 @@
-import { useState } from 'react';
-import { MapPin, Plus, Trash2, Save, Map, List } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../../ui/card';
+import { useState, useEffect, useCallback } from 'react';
+import { MapPin, Plus, Trash2, RefreshCw, Loader2, Palette } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../ui/card';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select';
 import { Switch } from '../../ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../ui/tabs';
+import { Badge } from '../../ui/badge';
 import { toast } from 'sonner';
+import { apiClient } from '../../../utils/api/client';
+import { notifyDataChanged } from '../../../services/eventBus';
 
-interface Zona {
-  id: string;
-  nombre: string;
-  tipo: 'distrito' | 'provincia' | 'departamento' | 'personalizado';
-  activa: boolean;
-  tiempo_estimado_llegada: number;
-  cantidad_clientes: number;
+interface ZoneRecord {
+  id: number;
+  company_id: number;
+  name: string;
+  color: string | null;
+  districts: string[] | null;
+  coverage: string | null;
+  demand: number | null;
+  active: boolean;
 }
 
+const COLOR_PRESETS = ['#2563eb', '#059669', '#7c3aed', '#d97706', '#dc2626', '#0891b2'];
+
 export default function ConfiguracionZonas() {
-  const [zonas, setZonas] = useState<Zona[]>([
-    { id: '1', nombre: 'Miraflores', tipo: 'distrito', activa: true, tiempo_estimado_llegada: 25, cantidad_clientes: 127 },
-    { id: '2', nombre: 'San Isidro', tipo: 'distrito', activa: true, tiempo_estimado_llegada: 20, cantidad_clientes: 95 },
-    { id: '3', nombre: 'Jesús María', tipo: 'distrito', activa: true, tiempo_estimado_llegada: 20, cantidad_clientes: 83 },
-    { id: '4', nombre: 'Surco', tipo: 'distrito', activa: true, tiempo_estimado_llegada: 30, cantidad_clientes: 112 }
-  ]);
+  const [zonas, setZonas] = useState<ZoneRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
   const [newZona, setNewZona] = useState({
-    nombre: '',
-    tipo: 'distrito' as const,
-    tiempo_estimado: 20
+    name: '',
+    districtsText: '',
+    coverage: 'Alta',
+    color: '#2563eb',
   });
 
-  const handleAddZona = () => {
-    if (!newZona.nombre.trim()) {
+  const loadZones = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await apiClient.get<{ success?: boolean; data?: ZoneRecord[] }>('/zones');
+      const list = Array.isArray((res as any)?.data) ? (res as any).data : Array.isArray(res) ? res : [];
+      setZonas(list);
+    } catch (e: any) {
+      toast.error(e?.message || 'No se pudieron cargar las zonas de cobertura');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadZones();
+  }, [loadZones]);
+
+  const handleAddZona = async () => {
+    const name = newZona.name.trim();
+    if (!name) {
       toast.error('Ingresa el nombre de la zona');
       return;
     }
 
-    const zona: Zona = {
-      id: Date.now().toString(),
-      nombre: newZona.nombre,
-      tipo: newZona.tipo,
-      activa: true,
-      tiempo_estimado_llegada: newZona.tiempo_estimado,
-      cantidad_clientes: 0
-    };
+    const districts = newZona.districtsText
+      .split(',')
+      .map((d) => d.trim())
+      .filter(Boolean);
 
-    setZonas([...zonas, zona]);
-    setNewZona({ nombre: '', tipo: 'distrito', tiempo_estimado: 20 });
-    toast.success(`✅ Zona "${zona.nombre}" agregada`);
+    setSaving(true);
+    try {
+      const res = await apiClient.post<{ success?: boolean; data?: ZoneRecord }>('/zones', {
+        name,
+        districts: districts.length > 0 ? districts : [name],
+        coverage: newZona.coverage || 'Alta',
+        color: newZona.color || '#2563eb',
+        active: true,
+      });
+      const created = (res as any)?.data ?? res;
+      if (created?.id) {
+        setZonas((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
+      } else {
+        await loadZones();
+      }
+      setNewZona({ name: '', districtsText: '', coverage: 'Alta', color: '#2563eb' });
+      notifyDataChanged('routes', { action: 'zone-created' });
+      toast.success(`Zona "${name}" guardada en base de datos`);
+    } catch (e: any) {
+      toast.error(e?.message || 'Error al guardar la zona');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDeleteZona = (id: string) => {
-    setZonas(zonas.filter(z => z.id !== id));
-    toast.success('Zona eliminada');
+  const handleToggleZona = async (zona: ZoneRecord) => {
+    const nextActive = !zona.active;
+    setZonas((prev) => prev.map((z) => (z.id === zona.id ? { ...z, active: nextActive } : z)));
+    try {
+      await apiClient.put(`/zones/${zona.id}`, { active: nextActive });
+      notifyDataChanged('routes', { action: 'zone-updated', id: zona.id });
+      toast.success(`Zona "${zona.name}" ${nextActive ? 'activada' : 'desactivada'}`);
+    } catch (e: any) {
+      setZonas((prev) => prev.map((z) => (z.id === zona.id ? { ...z, active: zona.active } : z)));
+      toast.error(e?.message || 'No se pudo actualizar la zona');
+    }
   };
 
-  const handleToggleZona = (id: string) => {
-    setZonas(zonas.map(z => z.id === id ? { ...z, activa: !z.activa } : z));
+  const handleDeleteZona = async (zona: ZoneRecord) => {
+    if (!window.confirm(`¿Eliminar la zona "${zona.name}"?`)) return;
+    try {
+      await apiClient.delete(`/zones/${zona.id}`);
+      setZonas((prev) => prev.filter((z) => z.id !== zona.id));
+      notifyDataChanged('routes', { action: 'zone-deleted', id: zona.id });
+      toast.success(`Zona "${zona.name}" eliminada`);
+    } catch (e: any) {
+      toast.error(e?.message || 'No se pudo eliminar la zona');
+    }
   };
 
   return (
-    <div className="space-y-6">
-      <Tabs defaultValue="list">
-        <TabsList>
-          <TabsTrigger value="list" className="flex items-center gap-2">
-            <List className="size-4" />
-            Lista
-          </TabsTrigger>
-          <TabsTrigger value="map" className="flex items-center gap-2">
-            <Map className="size-4" />
-            Mapa
-          </TabsTrigger>
-        </TabsList>
+    <div className="p-4 sm:p-6 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2">
+            <MapPin className="h-6 w-6 text-primary" />
+            Zonas de Cobertura
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Configuración persistente en base de datos para rutas, flota y cobertura por distrito.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => void loadZones()} disabled={loading}>
+          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+          Actualizar
+        </Button>
+      </div>
 
-        <TabsContent value="list" className="space-y-4 mt-6">
-          {/* Formulario para agregar zona */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Plus className="size-5" />
-                Agregar Nueva Zona
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div>
-                  <Label>Nombre de la Zona</Label>
-                  <Input
-                    value={newZona.nombre}
-                    onChange={(e) => setNewZona({ ...newZona, nombre: e.target.value })}
-                    placeholder="Miraflores"
-                  />
-                </div>
-
-                <div>
-                  <Label>Tipo</Label>
-                  <Select value={newZona.tipo} onValueChange={(value: any) => setNewZona({ ...newZona, tipo: value })}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="distrito">Distrito</SelectItem>
-                      <SelectItem value="provincia">Provincia</SelectItem>
-                      <SelectItem value="departamento">Departamento</SelectItem>
-                      <SelectItem value="personalizado">Personalizado</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div>
-                  <Label>Tiempo estimado (min)</Label>
-                  <Input
-                    type="number"
-                    value={newZona.tiempo_estimado}
-                    onChange={(e) => setNewZona({ ...newZona, tiempo_estimado: parseInt(e.target.value) })}
-                    min={1}
-                  />
-                </div>
-
-                <div className="flex items-end">
-                  <Button onClick={handleAddZona} className="w-full">
-                    <Plus className="size-4 mr-2" />
-                    Agregar
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Lista de zonas */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {zonas.map((zona) => (
-              <Card key={zona.id} className={!zona.activa ? 'opacity-50' : ''}>
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <MapPin className="size-5 text-blue-600" />
-                      <div>
-                        <h4>{zona.nombre}</h4>
-                        <p className="text-sm text-gray-600 capitalize">{zona.tipo}</p>
-                      </div>
-                    </div>
-                    <div className="flex gap-2">
-                      <Switch
-                        checked={zona.activa}
-                        onCheckedChange={() => handleToggleZona(zona.id)}
-                      />
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleDeleteZona(zona.id)}
-                        className="text-red-600"
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <span className="text-gray-600">Clientes:</span>
-                      <span className="ml-2">{zona.cantidad_clientes}</span>
-                    </div>
-                    <div>
-                      <span className="text-gray-600">Tiempo:</span>
-                      <span className="ml-2">~{zona.tiempo_estimado_llegada} min</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          {zonas.length === 0 && (
-            <Card className="p-8 text-center">
-              <MapPin className="size-12 mx-auto mb-4 text-gray-400" />
-              <h3>No hay zonas configuradas</h3>
-              <p className="text-gray-600 mt-2">
-                Agrega al menos una zona de cobertura
-              </p>
-            </Card>
-          )}
-        </TabsContent>
-
-        <TabsContent value="map" className="mt-6">
-          <Card className="p-8 text-center">
-            <Map className="size-12 mx-auto mb-4 text-gray-400" />
-            <h3>Mapa Interactivo</h3>
-            <p className="text-gray-600 mt-2">
-              Próximamente: Selecciona zonas en el mapa interactivo
-            </p>
-            <div className="mt-6 bg-gray-100 rounded-lg p-12">
-              <p className="text-gray-500">
-                [Integración con Leaflet/Google Maps]
-              </p>
+      {/* Formulario para agregar zona */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Plus className="size-5" />
+            Agregar Nueva Zona
+          </CardTitle>
+          <CardDescription>
+            Define el nombre de la zona y los distritos que agrupa (separados por coma).
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+            <div className="md:col-span-3 space-y-1.5">
+              <Label>Nombre de la Zona *</Label>
+              <Input
+                value={newZona.name}
+                onChange={(e) => setNewZona({ ...newZona, name: e.target.value })}
+                placeholder="Ej. Zona Lima Moderna"
+              />
             </div>
-          </Card>
-        </TabsContent>
-      </Tabs>
+
+            <div className="md:col-span-4 space-y-1.5">
+              <Label>Distritos (separados por coma)</Label>
+              <Input
+                value={newZona.districtsText}
+                onChange={(e) => setNewZona({ ...newZona, districtsText: e.target.value })}
+                placeholder="Miraflores, San Isidro, Barranco"
+              />
+            </div>
+
+            <div className="md:col-span-2 space-y-1.5">
+              <Label>Cobertura</Label>
+              <Input
+                value={newZona.coverage}
+                onChange={(e) => setNewZona({ ...newZona, coverage: e.target.value })}
+                placeholder="Alta / Media"
+              />
+            </div>
+
+            <div className="md:col-span-1 space-y-1.5">
+              <Label className="flex items-center gap-1">
+                <Palette className="h-3.5 w-3.5" /> Color
+              </Label>
+              <div className="flex items-center gap-1 h-9">
+                {COLOR_PRESETS.slice(0, 4).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setNewZona({ ...newZona, color: c })}
+                    className={`w-5 h-5 rounded-full border-2 transition-transform ${
+                      newZona.color === c ? 'scale-110 border-foreground' : 'border-transparent'
+                    }`}
+                    style={{ backgroundColor: c }}
+                    title={c}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div className="md:col-span-2">
+              <Button onClick={handleAddZona} disabled={saving} className="w-full">
+                {saving ? <Loader2 className="size-4 mr-2 animate-spin" /> : <Plus className="size-4 mr-2" />}
+                Guardar Zona
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Lista de zonas */}
+      {loading ? (
+        <Card className="p-8 text-center text-muted-foreground">
+          <Loader2 className="size-8 mx-auto mb-3 animate-spin" />
+          Cargando zonas desde el servidor...
+        </Card>
+      ) : zonas.length === 0 ? (
+        <Card className="p-8 text-center">
+          <MapPin className="size-12 mx-auto mb-4 text-muted-foreground" />
+          <h3 className="font-semibold">No hay zonas configuradas</h3>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Crea tu primera zona de cobertura arriba para organizarla en el Planificador de Rutas.
+          </p>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {zonas.map((zona) => (
+            <Card key={zona.id} className={!zona.active ? 'opacity-60' : ''}>
+              <CardContent className="p-4 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="w-3.5 h-3.5 rounded-full shrink-0"
+                      style={{ backgroundColor: zona.color || '#2563eb' }}
+                    />
+                    <div className="min-w-0">
+                      <h4 className="font-semibold truncate">{zona.name}</h4>
+                      <p className="text-xs text-muted-foreground">
+                        Cobertura: {zona.coverage || 'Estándar'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Switch
+                      checked={Boolean(zona.active)}
+                      onCheckedChange={() => void handleToggleZona(zona)}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleDeleteZona(zona)}
+                      className="text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {Array.isArray(zona.districts) && zona.districts.length > 0 ? (
+                    zona.districts.map((dist, idx) => (
+                      <Badge key={`${zona.id}-${idx}`} variant="secondary" className="text-xs">
+                        {dist}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Sin distritos asignados</span>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

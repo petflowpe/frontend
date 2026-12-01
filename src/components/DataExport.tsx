@@ -16,13 +16,7 @@ import { Alert, AlertDescription } from './ui/alert';
 import { toast } from 'sonner';
 import { fetchExportDataset, defaultDateRange, type ExportDataset } from '../services/exportService';
 
-// Importación condicional de XLSX (solo se usa si está instalado)
-let XLSX: any = null;
-try {
-  XLSX = require('xlsx');
-} catch (e) {
-  console.warn('XLSX no instalado. Ejecuta: npm install xlsx');
-}
+// XLSX se importa dinámicamente bajo demanda (ESM compatible con Vite) dentro de downloadExcel.
 
 // Helper para formatear fechas sin date-fns si no está instalado
 const format = (date: Date, formatStr: string): string => {
@@ -522,15 +516,10 @@ const convertToCSV = (data: any[]): string => {
   return [headers.join(','), ...rows].join('\n');
 };
 
-// Exportar como Excel (requiere librería)
+// Exportar como Excel (importación dinámica ESM compatible con Vite)
 const downloadExcel = async (tables: Record<string, any[]>) => {
-  if (!XLSX) {
-    toast.info('Generando archivo Excel...', {
-      description: 'Esta funcionalidad requiere instalar: npm install xlsx'
-    });
-    return;
-  }
-  
+  const xlsxModule = await import('xlsx');
+  const XLSX = xlsxModule.default ?? xlsxModule;
   const wb = XLSX.utils.book_new();
   for (const [name, data] of Object.entries(tables)) {
     const ws = XLSX.utils.json_to_sheet(data);

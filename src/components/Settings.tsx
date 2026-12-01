@@ -1,1109 +1,499 @@
-import { useState } from 'react';
-import { Settings as SettingsIcon, Save, User, Building, Bell, Shield, Palette, Globe, Database, Car, DollarSign, MapPin, FileText, Plus, Trash2, MessageSquare, Calendar, Cog } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import {
+  Settings as SettingsIcon,
+  Save,
+  Cog,
+  Calendar,
+  Tag,
+  Globe,
+  FileText,
+  MessageSquare,
+  MapPin,
+  Plug,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Textarea } from './ui/textarea';
 import { Switch } from './ui/switch';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Separator } from './ui/separator';
 import { ChatAutomationConfig } from './ChatAutomationConfig';
 import { GoogleMapsConfig } from './admin/GoogleMapsConfig';
 import { CalendarSettings } from './settings/CalendarSettings';
 import { OperationsSettings } from './settings/OperationsSettings';
 import { PortalSettings } from './settings/PortalSettings';
+import { TagsSettings } from './settings/TagsSettings';
+import { ConsentsSettings } from './settings/ConsentsSettings';
+import { apiClient } from '../utils/api/client';
 import { toast } from 'sonner';
+
+export type SettingsSectionId =
+  | 'operations'
+  | 'calendar'
+  | 'tags'
+  | 'portal'
+  | 'templates'
+  | 'automation'
+  | 'googlemaps'
+  | 'integrations';
 
 interface SettingsProps {
   currentUser?: { companyId?: number; id?: string; role?: string } | null;
+  initialSection?: SettingsSectionId;
 }
 
-export function Settings({ currentUser }: SettingsProps) {
-  const [businessSettings, setBusinessSettings] = useState({
-    name: 'SmartPet Mobile Services',
-    address: 'Av. Larco 1234, Miraflores, Lima',
-    phone: '+51 987 654 321',
-    email: 'info@smartpet.pe',
-    website: 'www.smartpet.pe',
-    taxId: '20123456789',
-    logo: '',
-    description: 'Servicios profesionales de grooming para mascotas a domicilio con tecnología avanzada',
-    ubigeo: '150101',
-    district: 'Miraflores',
-    province: 'Lima',
-    department: 'Lima',
-    taxRegime: 'RG'
-  });
+const STORAGE_KEY_TEMPLATES = 'petflow_settings_templates';
+const STORAGE_KEY_INTEGRATIONS = 'petflow_settings_integrations';
 
-  const [operationalSettings, setOperationalSettings] = useState({
-    workingHours: {
-      start: '08:00',
-      end: '18:00'
-    },
-    workingDays: {
-      monday: true,
-      tuesday: true,
-      wednesday: true,
-      thursday: true,
-      friday: true,
-      saturday: true,
-      sunday: false
-    },
-    serviceRadius: 25,
-    emergencyServices: true,
-    holidayWork: false,
-    autoConfirmation: true,
-    reminderTime: 24
-  });
+const DEFAULT_TEMPLATES = [
+  {
+    id: '1',
+    name: 'Consentimiento de Grooming Estándar',
+    type: 'consent',
+    content:
+      'Yo, {cliente_nombre}, autorizo a {empresa_nombre} a realizar los servicios de estética y baño solicitados para mi mascota {mascota_nombre}. Declaro que la mascota cuenta con sus vacunas al día.',
+  },
+  {
+    id: '2',
+    name: 'Consentimiento de Anestesia / Sedación',
+    type: 'medical',
+    content:
+      'Autorizo al equipo veterinario a realizar la sedación necesaria para el procedimiento de {mascota_nombre}, habiendo sido informado de los riesgos.',
+  },
+  {
+    id: '3',
+    name: 'Recordatorio de Cita (WhatsApp)',
+    type: 'message',
+    content:
+      'Hola {cliente_nombre} 🐾 Te recordamos tu cita para {mascota_nombre} el {fecha} a las {hora}. ¡Te esperamos!',
+  },
+];
 
-  const [pricingSettings, setPricingSettings] = useState({
-    taxRate: 18,
-    currency: 'PEN',
-    travelFee: 10,
-    emergencyFee: 30,
-    holidayMultiplier: 1.5,
-    discounts: {
-      newClient: 10,
-      loyalClient: 15,
-      multiPet: 20
-    },
-    paymentTerms: 30,
-    igvRate: 18
-  });
+const DEFAULT_INTEGRATIONS = {
+  stripe: { enabled: false, publicKey: '', secretKey: '' },
+  mailgun: { enabled: false, domain: '', apiKey: '' },
+  twilio: { enabled: false, accountSid: '', authToken: '', phoneNumber: '' },
+};
 
-  const [systemSettings, setSystemSettings] = useState({
-    language: 'es',
-    timezone: 'America/Lima',
-    dateFormat: 'DD/MM/YYYY',
-    timeFormat: '24h',
-    automaticBackup: true,
-    dataRetention: 36,
-    maintenanceMode: false,
-    debugMode: false
-  });
+const NAV_GROUPS: {
+  group: string;
+  items: {
+    id: SettingsSectionId;
+    label: string;
+    desc: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[];
+}[] = [
+  {
+    group: 'Operación diaria',
+    items: [
+      {
+        id: 'operations',
+        label: 'Operaciones',
+        desc: 'Reglas de atención, flota y flujos',
+        icon: Cog,
+      },
+      {
+        id: 'calendar',
+        label: 'Calendario y Citas',
+        desc: 'Bloques, duración y disponibilidad',
+        icon: Calendar,
+      },
+      {
+        id: 'tags',
+        label: 'Etiquetas',
+        desc: 'Mascotas, clientes, avisos y bloqueos',
+        icon: Tag,
+      },
+    ],
+  },
+  {
+    group: 'Canales y clientes',
+    items: [
+      {
+        id: 'portal',
+        label: 'Portal de Reservas',
+        desc: 'Enlace público, reservas y Turnstile',
+        icon: Globe,
+      },
+      {
+        id: 'templates',
+        label: 'Plantillas y Consentimientos',
+        desc: 'Textos legales y mensajes rápidos',
+        icon: FileText,
+      },
+      {
+        id: 'automation',
+        label: 'Respuestas Automáticas',
+        desc: 'Mensajes automáticos de chat/WhatsApp',
+        icon: MessageSquare,
+      },
+    ],
+  },
+  {
+    group: 'Integraciones',
+    items: [
+      {
+        id: 'googlemaps',
+        label: 'Google Maps',
+        desc: 'Rutas, mapas y geolocalización',
+        icon: MapPin,
+      },
+      {
+        id: 'integrations',
+        label: 'Pasarelas y Mensajería',
+        desc: 'Pagos online, SMTP/Mailgun y SMS',
+        icon: Plug,
+      },
+    ],
+  },
+];
 
-  const [securitySettings, setSecuritySettings] = useState({
-    twoFactorAuth: false,
-    sessionTimeout: 60,
-    passwordPolicy: true,
-    loginNotifications: true,
-    apiAccess: false,
-    dataEncryption: true,
-    auditLog: true
-  });
+export function Settings({ currentUser, initialSection = 'operations' }: SettingsProps) {
+  const [activeSection, setActiveSection] = useState<SettingsSectionId>(initialSection);
 
-  const [integrationSettings, setIntegrationSettings] = useState({
-    googleMaps: {
-      enabled: true,
-      apiKey: 'YOUR_GOOGLE_MAPS_API_KEY'
-    },
-    stripe: {
-      enabled: true,
-      publicKey: 'pk_test_...',
-      secretKey: 'sk_test_...'
-    },
-    mailgun: {
-      enabled: false,
-      domain: '',
-      apiKey: ''
-    },
-    twilio: {
-      enabled: false,
-      accountSid: '',
-      authToken: '',
-      phoneNumber: ''
+  useEffect(() => {
+    if (initialSection) {
+      setActiveSection(initialSection);
     }
-  });
+  }, [initialSection]);
 
-  const [templates, setTemplates] = useState([
-    { 
-      id: 'generic', 
-      name: 'Conformidad Estándar (Grooming)', 
-      content: "Yo, [CLIENTE], certifico mi conformidad con el servicio de estética realizado a mi mascota [MASCOTA]. He verificado que el corte y baño se han realizado según lo acordado y recibo a mi mascota en buenas condiciones." 
-    },
-    { 
-      id: 'vet_procedure', 
-      name: 'Procedimiento Veterinario', 
-      content: "Yo, [CLIENTE], autorizo los procedimientos veterinarios realizados a [MASCOTA]. Se me han explicado los tratamientos administrados y las indicaciones post-atención." 
-    },
-    { 
-      id: 'anesthesia', 
-      name: 'Consentimiento Anestesia', 
-      content: "Yo, [CLIENTE], doy mi consentimiento informado para la sedación/anestesia de [MASCOTA], comprendiendo los riesgos inherentes al procedimiento explicados por el médico veterinario." 
-    }
-  ]);
-  const [editingTemplate, setEditingTemplate] = useState<string | null>(null);
+  const resolvedCompanyId = currentUser?.companyId ?? 1;
+  const [templates, setTemplates] = useState<typeof DEFAULT_TEMPLATES>(DEFAULT_TEMPLATES);
+  const [integrations, setIntegrations] = useState<typeof DEFAULT_INTEGRATIONS>(DEFAULT_INTEGRATIONS);
 
-  const handleSave = (section: string) => {
-    // Simular guardado
-    console.log(`Guardando configuración de ${section}...`);
-    toast.success(`Configuración de ${section} guardada correctamente`);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [tplRes, intRes] = await Promise.all([
+          apiClient.get<{ data?: { config?: { items?: typeof DEFAULT_TEMPLATES } } }>(
+            `/companies/${resolvedCompanyId}/config/templates`
+          ),
+          apiClient.get<{ data?: { config?: Partial<typeof DEFAULT_INTEGRATIONS> } }>(
+            `/companies/${resolvedCompanyId}/config/integrations`
+          ),
+        ]);
+        if (cancelled) return;
+        const tplItems = tplRes?.data?.config?.items;
+        if (Array.isArray(tplItems) && tplItems.length > 0) {
+          setTemplates(tplItems);
+        }
+        const intCfg = intRes?.data?.config;
+        if (intCfg && typeof intCfg === 'object') {
+          setIntegrations({
+            stripe: { ...DEFAULT_INTEGRATIONS.stripe, ...(intCfg.stripe || {}) },
+            mailgun: { ...DEFAULT_INTEGRATIONS.mailgun, ...(intCfg.mailgun || {}) },
+            twilio: { ...DEFAULT_INTEGRATIONS.twilio, ...(intCfg.twilio || {}) },
+          });
+        }
+      } catch {
+        /* fallback a defaults */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedCompanyId]);
+
+  const handleAddTemplate = () => {
+    setTemplates((prev) => [
+      ...prev,
+      {
+        id: String(Date.now()),
+        name: 'Nueva Plantilla',
+        type: 'consent',
+        content: 'Contenido de la plantilla...',
+      },
+    ]);
   };
 
-  const saveTemplate = (id: string, newContent: string) => {
-    setTemplates(templates.map(t => t.id === id ? { ...t, content: newContent } : t));
-    setEditingTemplate(null);
-    toast.success('Plantilla actualizada');
+  const handleSaveTemplates = async () => {
+    try {
+      await apiClient.put(`/companies/${resolvedCompanyId}/config/templates`, { items: templates });
+      toast.success('Plantillas y consentimientos guardados en BD');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudieron guardar las plantillas');
+    }
   };
+
+  const handleSaveIntegrations = async () => {
+    try {
+      const res = await apiClient.put<{ data?: { config?: Partial<typeof DEFAULT_INTEGRATIONS> } }>(
+        `/companies/${resolvedCompanyId}/config/integrations`,
+        integrations
+      );
+      const updated = res?.data?.config;
+      if (updated && typeof updated === 'object') {
+        setIntegrations({
+          stripe: { ...DEFAULT_INTEGRATIONS.stripe, ...(updated.stripe || {}) },
+          mailgun: { ...DEFAULT_INTEGRATIONS.mailgun, ...(updated.mailgun || {}) },
+          twilio: { ...DEFAULT_INTEGRATIONS.twilio, ...(updated.twilio || {}) },
+        });
+      }
+      toast.success('Integraciones guardadas de forma segura en BD');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudieron guardar las integraciones');
+    }
+  };
+
+  const companyId = currentUser?.companyId ?? 1;
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
         <div>
-          <h1 className="text-2xl text-primary">Configuración del Sistema</h1>
-          <p className="text-muted-foreground">Administra la configuración general de tu negocio</p>
+          <h1 className="text-2xl font-bold flex items-center gap-2.5">
+            <SettingsIcon className="h-7 w-7 text-blue-600" />
+            Configuración
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Operación diaria, etiquetas, portal de clientes, integraciones y preferencias de tu cuenta.
+          </p>
         </div>
-        <Button onClick={() => handleSave('all')}>
-          <Save className="h-4 w-4 mr-2" />
-          Guardar Todo
-        </Button>
       </div>
 
-      <Tabs defaultValue="business" className="w-full">
-        <TabsList className="w-full flex flex-wrap h-auto p-1 gap-1">
-          <TabsTrigger value="business" className="flex-1">Negocio</TabsTrigger>
-          <TabsTrigger value="operations" className="flex-1 flex items-center justify-center gap-2">
-            <Cog className="w-4 h-4" />
-            Operaciones
-          </TabsTrigger>
-          <TabsTrigger value="pricing" className="flex-1">Precios</TabsTrigger>
-          <TabsTrigger value="system" className="flex-1">Sistema</TabsTrigger>
-          <TabsTrigger value="security" className="flex-1">Seguridad</TabsTrigger>
-          <TabsTrigger value="templates" className="flex-1">Plantillas</TabsTrigger>
-          <TabsTrigger value="calendar" className="flex-1 flex items-center justify-center gap-2">
-            <Calendar className="w-4 h-4" />
-            Calendario
-          </TabsTrigger>
-          <TabsTrigger value="portal" className="flex-1 flex items-center justify-center gap-2">
-            <Globe className="w-4 h-4" />
-            Portal
-          </TabsTrigger>
-          <TabsTrigger value="googlemaps" className="flex-1">Google Maps</TabsTrigger>
-          <TabsTrigger value="integrations" className="flex-1">Integraciones</TabsTrigger>
-          <TabsTrigger value="automation" className="flex-1 flex items-center justify-center gap-2">
-            <MessageSquare className="w-4 h-4" />
-            Respuestas Auto.
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="calendar" className="space-y-6">
-          <CalendarSettings companyId={currentUser?.companyId ?? 1} />
-        </TabsContent>
-
-        <TabsContent value="portal" className="space-y-6">
-          <PortalSettings companyId={currentUser?.companyId ?? null} />
-        </TabsContent>
-
-        <TabsContent value="operations" className="space-y-6">
-          <OperationsSettings companyId={currentUser?.companyId ?? null} />
-        </TabsContent>
-
-        <TabsContent value="automation" className="space-y-6">
-           <ChatAutomationConfig />
-        </TabsContent>
-
-        <TabsContent value="templates" className="space-y-6">
-          <Card className="p-6">
-            <div className="flex items-center justify-between mb-6">
-               <div className="flex items-center space-x-2">
-                 <FileText className="h-5 w-5" />
-                 <h3 className="text-lg">Gestión de Plantillas y Consentimientos</h3>
-               </div>
-               <Button size="sm">
-                 <Plus className="h-4 w-4 mr-2" />
-                 Nueva Plantilla
-               </Button>
-            </div>
-
-            <div className="space-y-6">
-              {templates.map(template => (
-                <div key={template.id} className="border rounded-xl p-4 bg-slate-50">
-                  <div className="flex justify-between items-center mb-3">
-                    <h4 className="font-bold text-slate-800">{template.name}</h4>
-                    <div className="flex gap-2">
-                       {editingTemplate === template.id ? (
-                         <div className="flex gap-2">
-                           <Button size="sm" variant="outline" onClick={() => setEditingTemplate(null)}>Cancelar</Button>
-                           <Button size="sm" onClick={() => saveTemplate(template.id, template.content)}>Guardar</Button>
-                         </div>
-                       ) : (
-                         <Button size="sm" variant="ghost" onClick={() => setEditingTemplate(template.id)}>Editar</Button>
-                       )}
-                    </div>
-                  </div>
-                  
-                  {editingTemplate === template.id ? (
-                    <Textarea 
-                      value={template.content} 
-                      onChange={(e) => {
-                        const newTemplates = templates.map(t => 
-                          t.id === template.id ? { ...t, content: e.target.value } : t
-                        );
-                        setTemplates(newTemplates);
-                      }}
-                      className="min-h-[100px] bg-white"
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-600 bg-white p-3 rounded border italic">
-                      "{template.content}"
-                    </p>
-                  )}
-                  <div className="mt-2 text-xs text-slate-400">
-                    Variables disponibles: <span className="font-mono bg-slate-200 px-1 rounded">[CLIENTE]</span>, <span className="font-mono bg-slate-200 px-1 rounded">[MASCOTA]</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="business" className="space-y-6">
-          <Card className="p-6">
-            <div className="flex items-center space-x-2 mb-4">
-              <Building className="h-5 w-5" />
-              <h3 className="text-lg">Información del Negocio</h3>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="business-name">Nombre del negocio</Label>
-                <Input
-                  id="business-name"
-                  value={businessSettings.name}
-                  onChange={(e) => setBusinessSettings({ ...businessSettings, name: e.target.value })}
-                />
+      <div
+        className="w-full"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start' }}
+      >
+        {/* Sidebar lateral agrupado */}
+        <aside
+          className="space-y-5"
+          style={{ flex: '0 0 260px', maxWidth: '100%' }}
+        >
+          {NAV_GROUPS.map((grp) => (
+            <div key={grp.group} className="space-y-1.5">
+              <div className="px-3 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                {grp.group}
               </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="tax-id">RUC *</Label>
-                <Input
-                  id="tax-id"
-                  value={businessSettings.taxId}
-                  onChange={(e) => setBusinessSettings({ ...businessSettings, taxId: e.target.value })}
-                  placeholder="20123456789"
-                  maxLength={11}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="phone">Teléfono</Label>
-                <Input
-                  id="phone"
-                  value={businessSettings.phone}
-                  onChange={(e) => setBusinessSettings({ ...businessSettings, phone: e.target.value })}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={businessSettings.email}
-                  onChange={(e) => setBusinessSettings({ ...businessSettings, email: e.target.value })}
-                />
-              </div>
-              
-              <div className="col-span-2 space-y-2">
-                <Label htmlFor="address">Dirección</Label>
-                <Input
-                  id="address"
-                  value={businessSettings.address}
-                  onChange={(e) => setBusinessSettings({ ...businessSettings, address: e.target.value })}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="website">Sitio web</Label>
-                <Input
-                  id="website"
-                  value={businessSettings.website}
-                  onChange={(e) => setBusinessSettings({ ...businessSettings, website: e.target.value })}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="logo">Logo (URL)</Label>
-                <Input
-                  id="logo"
-                  value={businessSettings.logo}
-                  onChange={(e) => setBusinessSettings({ ...businessSettings, logo: e.target.value })}
-                />
-              </div>
-              
-              <div className="col-span-2 space-y-2">
-                <Label htmlFor="description">Descripción del negocio</Label>
-                <Textarea
-                  id="description"
-                  value={businessSettings.description}
-                  onChange={(e) => setBusinessSettings({ ...businessSettings, description: e.target.value })}
-                />
-              </div>
-            </div>
-
-            <Separator className="my-6" />
-
-            <div className="flex items-center space-x-2 mb-4">
-              <Car className="h-5 w-5" />
-              <h3 className="text-lg">Configuración Operacional</h3>
-            </div>
-
-            <div className="space-y-6">
-              <div>
-                <h4 className="font-medium mb-3">Horarios de Trabajo</h4>
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="start-time">Hora de inicio</Label>
-                    <Input
-                      id="start-time"
-                      type="time"
-                      value={operationalSettings.workingHours.start}
-                      onChange={(e) => setOperationalSettings({
-                        ...operationalSettings,
-                        workingHours: { ...operationalSettings.workingHours, start: e.target.value }
-                      })}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="end-time">Hora de fin</Label>
-                    <Input
-                      id="end-time"
-                      type="time"
-                      value={operationalSettings.workingHours.end}
-                      onChange={(e) => setOperationalSettings({
-                        ...operationalSettings,
-                        workingHours: { ...operationalSettings.workingHours, end: e.target.value }
-                      })}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-3">
-                  <Label>Días laborables</Label>
-                  {Object.entries(operationalSettings.workingDays).map(([day, enabled]) => {
-                    const dayNames: { [key: string]: string } = {
-                      monday: 'Lunes',
-                      tuesday: 'Martes',
-                      wednesday: 'Miércoles',
-                      thursday: 'Jueves',
-                      friday: 'Viernes',
-                      saturday: 'Sábado',
-                      sunday: 'Domingo'
-                    };
-
-                    return (
-                      <div key={day} className="flex items-center justify-between">
-                        <Label htmlFor={day}>{dayNames[day]}</Label>
-                        <Switch
-                          id={day}
-                          checked={enabled}
-                          onCheckedChange={(checked) => setOperationalSettings({
-                            ...operationalSettings,
-                            workingDays: { ...operationalSettings.workingDays, [day]: checked }
-                          })}
-                        />
+              <div className="space-y-1">
+                {grp.items.map((item) => {
+                  const IconComp = item.icon;
+                  const active = activeSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setActiveSection(item.id)}
+                      className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition flex items-start gap-3 ${
+                        active
+                          ? 'bg-primary/15 border-primary/40 text-foreground shadow-xs'
+                          : 'bg-card/60 border-border/40 hover:bg-muted/60 text-foreground'
+                      }`}
+                    >
+                      <IconComp
+                        className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          active ? 'text-primary' : 'text-muted-foreground'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold leading-tight">{item.label}</div>
+                        <div className="text-xs text-muted-foreground mt-0.5">
+                          {item.desc}
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <Separator />
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="service-radius">Radio de servicio (km)</Label>
-                  <Input
-                    id="service-radius"
-                    type="number"
-                    value={operationalSettings.serviceRadius}
-                    onChange={(e) => setOperationalSettings({
-                      ...operationalSettings,
-                      serviceRadius: Number(e.target.value)
-                    })}
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="reminder-time">Recordatorio de cita (horas antes)</Label>
-                  <Input
-                    id="reminder-time"
-                    type="number"
-                    value={operationalSettings.reminderTime}
-                    onChange={(e) => setOperationalSettings({
-                      ...operationalSettings,
-                      reminderTime: Number(e.target.value)
-                    })}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label htmlFor="emergency-services">Servicios de emergencia</Label>
-                    <p className="text-sm text-muted-foreground">Permitir citas urgentes fuera del horario</p>
-                  </div>
-                  <Switch
-                    id="emergency-services"
-                    checked={operationalSettings.emergencyServices}
-                    onCheckedChange={(checked) => setOperationalSettings({
-                      ...operationalSettings,
-                      emergencyServices: checked
-                    })}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label htmlFor="holiday-work">Trabajo en días festivos</Label>
-                    <p className="text-sm text-muted-foreground">Permitir servicios en días festivos</p>
-                  </div>
-                  <Switch
-                    id="holiday-work"
-                    checked={operationalSettings.holidayWork}
-                    onCheckedChange={(checked) => setOperationalSettings({
-                      ...operationalSettings,
-                      holidayWork: checked
-                    })}
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label htmlFor="auto-confirmation">Confirmación automática</Label>
-                    <p className="text-sm text-muted-foreground">Confirmar citas automáticamente al ser creadas</p>
-                  </div>
-                  <Switch
-                    id="auto-confirmation"
-                    checked={operationalSettings.autoConfirmation}
-                    onCheckedChange={(checked) => setOperationalSettings({
-                      ...operationalSettings,
-                      autoConfirmation: checked
-                    })}
-                  />
-                </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            
-            <div className="flex justify-end mt-4">
-              <Button onClick={() => handleSave('business')}>
-                <Save className="h-4 w-4 mr-2" />
-                Guardar
-              </Button>
-            </div>
-          </Card>
-        </TabsContent>
+          ))}
+        </aside>
 
-        <TabsContent value="pricing" className="space-y-6">
-          <Card className="p-6">
-            <div className="flex items-center space-x-2 mb-4">
-              <DollarSign className="h-5 w-5" />
-              <h3 className="text-lg">Configuración de Precios</h3>
-            </div>
-            
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="tax-rate">Tasa de impuesto (%)</Label>
-                  <Input
-                    id="tax-rate"
-                    type="number"
-                    value={pricingSettings.taxRate}
-                    onChange={(e) => setPricingSettings({ 
-                      ...pricingSettings, 
-                      taxRate: Number(e.target.value) 
-                    })}
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="currency">Moneda</Label>
-                  <select
-                    id="currency"
-                    className="w-full p-2 border rounded-md"
-                    value={pricingSettings.currency}
-                    onChange={(e) => setPricingSettings({ 
-                      ...pricingSettings, 
-                      currency: e.target.value 
-                    })}
-                  >
-                    <option value="PEN">Sol Peruano (S/)</option>
-                    <option value="USD">Dólar ($)</option>
-                    <option value="EUR">Euro (€)</option>
-                    <option value="GBP">Libra (£)</option>
-                  </select>
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="payment-terms">Términos de pago (días)</Label>
-                  <Input
-                    id="payment-terms"
-                    type="number"
-                    value={pricingSettings.paymentTerms}
-                    onChange={(e) => setPricingSettings({ 
-                      ...pricingSettings, 
-                      paymentTerms: Number(e.target.value) 
-                    })}
-                  />
-                </div>
-              </div>
-              
-              <Separator />
-              
-              <div>
-                <h4 className="font-medium mb-3">Tarifas Adicionales</h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="travel-fee">Tarifa de desplazamiento (€)</Label>
-                    <Input
-                      id="travel-fee"
-                      type="number"
-                      value={pricingSettings.travelFee}
-                      onChange={(e) => setPricingSettings({ 
-                        ...pricingSettings, 
-                        travelFee: Number(e.target.value) 
-                      })}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="emergency-fee">Tarifa de emergencia (€)</Label>
-                    <Input
-                      id="emergency-fee"
-                      type="number"
-                      value={pricingSettings.emergencyFee}
-                      onChange={(e) => setPricingSettings({ 
-                        ...pricingSettings, 
-                        emergencyFee: Number(e.target.value) 
-                      })}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="holiday-multiplier">Multiplicador festivos</Label>
-                    <Input
-                      id="holiday-multiplier"
-                      type="number"
-                      step="0.1"
-                      value={pricingSettings.holidayMultiplier}
-                      onChange={(e) => setPricingSettings({ 
-                        ...pricingSettings, 
-                        holidayMultiplier: Number(e.target.value) 
-                      })}
-                    />
-                  </div>
-                </div>
-              </div>
-              
-              <Separator />
-              
-              <div>
-                <h4 className="font-medium mb-3">Descuentos (%)</h4>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="new-client-discount">Cliente nuevo</Label>
-                    <Input
-                      id="new-client-discount"
-                      type="number"
-                      value={pricingSettings.discounts.newClient}
-                      onChange={(e) => setPricingSettings({ 
-                        ...pricingSettings, 
-                        discounts: { 
-                          ...pricingSettings.discounts, 
-                          newClient: Number(e.target.value) 
-                        }
-                      })}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="loyal-client-discount">Cliente leal</Label>
-                    <Input
-                      id="loyal-client-discount"
-                      type="number"
-                      value={pricingSettings.discounts.loyalClient}
-                      onChange={(e) => setPricingSettings({ 
-                        ...pricingSettings, 
-                        discounts: { 
-                          ...pricingSettings.discounts, 
-                          loyalClient: Number(e.target.value) 
-                        }
-                      })}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="multi-pet-discount">Múltiples mascotas</Label>
-                    <Input
-                      id="multi-pet-discount"
-                      type="number"
-                      value={pricingSettings.discounts.multiPet}
-                      onChange={(e) => setPricingSettings({ 
-                        ...pricingSettings, 
-                        discounts: { 
-                          ...pricingSettings.discounts, 
-                          multiPet: Number(e.target.value) 
-                        }
-                      })}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <div className="flex justify-end mt-4">
-              <Button onClick={() => handleSave('pricing')}>
-                <Save className="h-4 w-4 mr-2" />
-                Guardar
-              </Button>
-            </div>
-          </Card>
-        </TabsContent>
+        {/* Panel de contenido */}
+        <div style={{ flex: '1 1 560px', minWidth: 0, width: '100%' }}>
+          {activeSection === 'operations' && (
+            <OperationsSettings companyId={currentUser?.companyId ?? null} />
+          )}
 
-        <TabsContent value="system" className="space-y-6">
-          <Card className="p-6">
-            <div className="flex items-center space-x-2 mb-4">
-              <Globe className="h-5 w-5" />
-              <h3 className="text-lg">Configuración del Sistema</h3>
-            </div>
-            
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="language">Idioma</Label>
-                  <select
-                    id="language"
-                    className="w-full p-2 border rounded-md"
-                    value={systemSettings.language}
-                    onChange={(e) => setSystemSettings({ 
-                      ...systemSettings, 
-                      language: e.target.value 
-                    })}
-                  >
-                    <option value="es">Español</option>
-                    <option value="en">English</option>
-                    <option value="fr">Français</option>
-                    <option value="de">Deutsch</option>
-                  </select>
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="timezone">Zona horaria</Label>
-                  <select
-                    id="timezone"
-                    className="w-full p-2 border rounded-md"
-                    value={systemSettings.timezone}
-                    onChange={(e) => setSystemSettings({ 
-                      ...systemSettings, 
-                      timezone: e.target.value 
-                    })}
-                  >
-                    <option value="Europe/Madrid">Madrid (GMT+1)</option>
-                    <option value="Europe/London">Londres (GMT+0)</option>
-                    <option value="America/New_York">Nueva York (GMT-5)</option>
-                    <option value="America/Los_Angeles">Los Ángeles (GMT-8)</option>
-                    <option value="America/Lima">Lima (GMT-5)</option>
-                  </select>
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="date-format">Formato de fecha</Label>
-                  <select
-                    id="date-format"
-                    className="w-full p-2 border rounded-md"
-                    value={systemSettings.dateFormat}
-                    onChange={(e) => setSystemSettings({ 
-                      ...systemSettings, 
-                      dateFormat: e.target.value 
-                    })}
-                  >
-                    <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                    <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-                    <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                  </select>
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="time-format">Formato de hora</Label>
-                  <select
-                    id="time-format"
-                    className="w-full p-2 border rounded-md"
-                    value={systemSettings.timeFormat}
-                    onChange={(e) => setSystemSettings({ 
-                      ...systemSettings, 
-                      timeFormat: e.target.value 
-                    })}
-                  >
-                    <option value="24h">24 horas</option>
-                    <option value="12h">12 horas (AM/PM)</option>
-                  </select>
-                </div>
-              </div>
-              
-              <Separator />
-              
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <Label htmlFor="automatic-backup">Respaldo automático</Label>
-                    <p className="text-sm text-muted-foreground">Crear respaldos automáticos de los datos</p>
-                  </div>
-                  <Switch
-                    id="automatic-backup"
-                    checked={systemSettings.automaticBackup}
-                    onCheckedChange={(checked) => setSystemSettings({ 
-                      ...systemSettings, 
-                      automaticBackup: checked 
-                    })}
-                  />
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="data-retention">Retención de datos (meses)</Label>
-                  <Input
-                    id="data-retention"
-                    type="number"
-                    value={systemSettings.dataRetention}
-                    onChange={(e) => setSystemSettings({ 
-                      ...systemSettings, 
-                      dataRetention: Number(e.target.value) 
-                    })}
-                  />
+          {activeSection === 'calendar' && <CalendarSettings companyId={companyId} />}
+
+          {activeSection === 'tags' && <TagsSettings companyId={currentUser?.companyId ?? null} />}
+
+          {activeSection === 'portal' && (
+            <PortalSettings companyId={currentUser?.companyId ?? null} />
+          )}
+
+          {activeSection === 'automation' && <ChatAutomationConfig />}
+
+          {activeSection === 'googlemaps' && <GoogleMapsConfig companyId={resolvedCompanyId} />}
+
+          {activeSection === 'templates' && (
+            <ConsentsSettings companyId={resolvedCompanyId} />
+          )}
+
+          {activeSection === 'integrations' && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl font-semibold flex items-center gap-2">
+                    <Plug className="w-5 h-5 text-blue-600" />
+                    Pasarelas y Mensajería
+                  </h2>
                   <p className="text-sm text-muted-foreground">
-                    Tiempo que se conservan los datos antes de ser archivados
+                    Credenciales de cobros online, correo transaccional y notificaciones SMS.
                   </p>
                 </div>
-                
+                <Button onClick={handleSaveIntegrations}>
+                  <Save className="w-4 h-4 mr-2" />
+                  Guardar cambios
+                </Button>
+              </div>
+
+              <Card className="p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <Label htmlFor="maintenance-mode">Modo mantenimiento</Label>
-                    <p className="text-sm text-muted-foreground">Activar para mantenimiento del sistema</p>
+                    <h3 className="font-semibold text-sm">Stripe (Pagos con tarjeta)</h3>
+                    <p className="text-xs text-muted-foreground">Cobros en línea desde el portal</p>
                   </div>
                   <Switch
-                    id="maintenance-mode"
-                    checked={systemSettings.maintenanceMode}
-                    onCheckedChange={(checked) => setSystemSettings({ 
-                      ...systemSettings, 
-                      maintenanceMode: checked 
-                    })}
+                    checked={integrations.stripe.enabled}
+                    onCheckedChange={(v) =>
+                      setIntegrations({ ...integrations, stripe: { ...integrations.stripe, enabled: v } })
+                    }
                   />
                 </div>
-                
+                {integrations.stripe.enabled && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                    <div className="space-y-1">
+                      <Label>Clave Pública</Label>
+                      <Input
+                        value={integrations.stripe.publicKey}
+                        onChange={(e) =>
+                          setIntegrations({
+                            ...integrations,
+                            stripe: { ...integrations.stripe, publicKey: e.target.value },
+                          })
+                        }
+                        placeholder="pk_live_..."
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Clave Secreta</Label>
+                      <Input
+                        type="password"
+                        value={integrations.stripe.secretKey}
+                        onChange={(e) =>
+                          setIntegrations({
+                            ...integrations,
+                            stripe: { ...integrations.stripe, secretKey: e.target.value },
+                          })
+                        }
+                        placeholder="sk_live_..."
+                      />
+                    </div>
+                  </div>
+                )}
+              </Card>
+
+              <Card className="p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <Label htmlFor="debug-mode">Modo depuración</Label>
-                    <p className="text-sm text-muted-foreground">Solo para desarrolladores</p>
+                    <h3 className="font-semibold text-sm">Mailgun (Email transaccional)</h3>
+                    <p className="text-xs text-muted-foreground">Envío de comprobantes y recordatorios</p>
                   </div>
                   <Switch
-                    id="debug-mode"
-                    checked={systemSettings.debugMode}
-                    onCheckedChange={(checked) => setSystemSettings({ 
-                      ...systemSettings, 
-                      debugMode: checked 
-                    })}
+                    checked={integrations.mailgun.enabled}
+                    onCheckedChange={(v) =>
+                      setIntegrations({ ...integrations, mailgun: { ...integrations.mailgun, enabled: v } })
+                    }
                   />
                 </div>
-              </div>
-            </div>
-            
-            <div className="flex justify-end mt-4">
-              <Button onClick={() => handleSave('system')}>
-                <Save className="h-4 w-4 mr-2" />
-                Guardar
-              </Button>
-            </div>
-          </Card>
-        </TabsContent>
+                {integrations.mailgun.enabled && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+                    <div className="space-y-1">
+                      <Label>Dominio</Label>
+                      <Input
+                        value={integrations.mailgun.domain}
+                        onChange={(e) =>
+                          setIntegrations({
+                            ...integrations,
+                            mailgun: { ...integrations.mailgun, domain: e.target.value },
+                          })
+                        }
+                        placeholder="mg.tudominio.pe"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>API Key</Label>
+                      <Input
+                        type="password"
+                        value={integrations.mailgun.apiKey}
+                        onChange={(e) =>
+                          setIntegrations({
+                            ...integrations,
+                            mailgun: { ...integrations.mailgun, apiKey: e.target.value },
+                          })
+                        }
+                      />
+                    </div>
+                  </div>
+                )}
+              </Card>
 
-        <TabsContent value="security" className="space-y-6">
-          <Card className="p-6">
-            <div className="flex items-center space-x-2 mb-4">
-              <Shield className="h-5 w-5" />
-              <h3 className="text-lg">Configuración de Seguridad</h3>
-            </div>
-            
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label htmlFor="two-factor-auth">Autenticación de dos factores</Label>
-                  <p className="text-sm text-muted-foreground">Requiere código adicional para acceder</p>
-                </div>
-                <Switch
-                  id="two-factor-auth"
-                  checked={securitySettings.twoFactorAuth}
-                  onCheckedChange={(checked) => setSecuritySettings({ 
-                    ...securitySettings, 
-                    twoFactorAuth: checked 
-                  })}
-                />
-              </div>
-              
-              <div className="space-y-2">
-                <Label htmlFor="session-timeout">Tiempo de sesión (minutos)</Label>
-                <Input
-                  id="session-timeout"
-                  type="number"
-                  value={securitySettings.sessionTimeout}
-                  onChange={(e) => setSecuritySettings({ 
-                    ...securitySettings, 
-                    sessionTimeout: Number(e.target.value) 
-                  })}
-                />
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label htmlFor="password-policy">Política de contraseñas</Label>
-                  <p className="text-sm text-muted-foreground">Requerir contraseñas seguras</p>
-                </div>
-                <Switch
-                  id="password-policy"
-                  checked={securitySettings.passwordPolicy}
-                  onCheckedChange={(checked) => setSecuritySettings({ 
-                    ...securitySettings, 
-                    passwordPolicy: checked 
-                  })}
-                />
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label htmlFor="login-notifications">Notificaciones de acceso</Label>
-                  <p className="text-sm text-muted-foreground">Notificar cuando alguien accede al sistema</p>
-                </div>
-                <Switch
-                  id="login-notifications"
-                  checked={securitySettings.loginNotifications}
-                  onCheckedChange={(checked) => setSecuritySettings({ 
-                    ...securitySettings, 
-                    loginNotifications: checked 
-                  })}
-                />
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label htmlFor="api-access">Acceso a API</Label>
-                  <p className="text-sm text-muted-foreground">Permitir acceso mediante API externa</p>
-                </div>
-                <Switch
-                  id="api-access"
-                  checked={securitySettings.apiAccess}
-                  onCheckedChange={(checked) => setSecuritySettings({ 
-                    ...securitySettings, 
-                    apiAccess: checked 
-                  })}
-                />
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label htmlFor="data-encryption">Cifrado de datos</Label>
-                  <p className="text-sm text-muted-foreground">Cifrar datos sensibles en la base de datos</p>
-                </div>
-                <Switch
-                  id="data-encryption"
-                  checked={securitySettings.dataEncryption}
-                  onCheckedChange={(checked) => setSecuritySettings({ 
-                    ...securitySettings, 
-                    dataEncryption: checked 
-                  })}
-                />
-              </div>
-              
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label htmlFor="audit-log">Registro de auditoría</Label>
-                  <p className="text-sm text-muted-foreground">Registrar todas las acciones del sistema</p>
-                </div>
-                <Switch
-                  id="audit-log"
-                  checked={securitySettings.auditLog}
-                  onCheckedChange={(checked) => setSecuritySettings({ 
-                    ...securitySettings, 
-                    auditLog: checked 
-                  })}
-                />
-              </div>
-            </div>
-            
-            <div className="flex justify-end mt-4">
-              <Button onClick={() => handleSave('security')}>
-                <Save className="h-4 w-4 mr-2" />
-                Guardar
-              </Button>
-            </div>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="googlemaps" className="space-y-6">
-          <GoogleMapsConfig />
-        </TabsContent>
-
-        <TabsContent value="integrations" className="space-y-6">
-          <Card className="p-6">
-            <div className="flex items-center space-x-2 mb-4">
-              <Database className="h-5 w-5" />
-              <h3 className="text-lg">Integraciones Externas</h3>
-            </div>
-            
-            <div className="space-y-6">
-              {/* Stripe */}
-              <div className="border rounded-lg p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium">Stripe</h4>
+              <Card className="p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold text-sm">Twilio (SMS / WhatsApp API)</h3>
+                    <p className="text-xs text-muted-foreground">Notificaciones automáticas a clientes</p>
+                  </div>
                   <Switch
-                    checked={integrationSettings.stripe.enabled}
-                    onCheckedChange={(checked) => setIntegrationSettings({
-                      ...integrationSettings,
-                      stripe: { ...integrationSettings.stripe, enabled: checked }
-                    })}
+                    checked={integrations.twilio.enabled}
+                    onCheckedChange={(v) =>
+                      setIntegrations({ ...integrations, twilio: { ...integrations.twilio, enabled: v } })
+                    }
                   />
                 </div>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Procesamiento de pagos con tarjeta de crédito
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="stripe-public-key">Clave Pública</Label>
-                    <Input
-                      id="stripe-public-key"
-                      value={integrationSettings.stripe.publicKey}
-                      onChange={(e) => setIntegrationSettings({
-                        ...integrationSettings,
-                        stripe: { ...integrationSettings.stripe, publicKey: e.target.value }
-                      })}
-                      disabled={!integrationSettings.stripe.enabled}
-                    />
+                {integrations.twilio.enabled && (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
+                    <div className="space-y-1">
+                      <Label>Account SID</Label>
+                      <Input
+                        value={integrations.twilio.accountSid}
+                        onChange={(e) =>
+                          setIntegrations({
+                            ...integrations,
+                            twilio: { ...integrations.twilio, accountSid: e.target.value },
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Auth Token</Label>
+                      <Input
+                        type="password"
+                        value={integrations.twilio.authToken}
+                        onChange={(e) =>
+                          setIntegrations({
+                            ...integrations,
+                            twilio: { ...integrations.twilio, authToken: e.target.value },
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>Teléfono emisor</Label>
+                      <Input
+                        value={integrations.twilio.phoneNumber}
+                        onChange={(e) =>
+                          setIntegrations({
+                            ...integrations,
+                            twilio: { ...integrations.twilio, phoneNumber: e.target.value },
+                          })
+                        }
+                        placeholder="+51999999999"
+                      />
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="stripe-secret-key">Clave Secreta</Label>
-                    <Input
-                      id="stripe-secret-key"
-                      type="password"
-                      value={integrationSettings.stripe.secretKey}
-                      onChange={(e) => setIntegrationSettings({
-                        ...integrationSettings,
-                        stripe: { ...integrationSettings.stripe, secretKey: e.target.value }
-                      })}
-                      disabled={!integrationSettings.stripe.enabled}
-                    />
-                  </div>
-                </div>
-              </div>
-              
-              {/* Mailgun */}
-              <div className="border rounded-lg p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium">Mailgun</h4>
-                  <Switch
-                    checked={integrationSettings.mailgun.enabled}
-                    onCheckedChange={(checked) => setIntegrationSettings({
-                      ...integrationSettings,
-                      mailgun: { ...integrationSettings.mailgun, enabled: checked }
-                    })}
-                  />
-                </div>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Envío de emails transaccionales
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="mailgun-domain">Dominio</Label>
-                    <Input
-                      id="mailgun-domain"
-                      value={integrationSettings.mailgun.domain}
-                      onChange={(e) => setIntegrationSettings({
-                        ...integrationSettings,
-                        mailgun: { ...integrationSettings.mailgun, domain: e.target.value }
-                      })}
-                      disabled={!integrationSettings.mailgun.enabled}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="mailgun-api-key">API Key</Label>
-                    <Input
-                      id="mailgun-api-key"
-                      type="password"
-                      value={integrationSettings.mailgun.apiKey}
-                      onChange={(e) => setIntegrationSettings({
-                        ...integrationSettings,
-                        mailgun: { ...integrationSettings.mailgun, apiKey: e.target.value }
-                      })}
-                      disabled={!integrationSettings.mailgun.enabled}
-                    />
-                  </div>
-                </div>
-              </div>
-              
-              {/* Twilio */}
-              <div className="border rounded-lg p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h4 className="font-medium">Twilio</h4>
-                  <Switch
-                    checked={integrationSettings.twilio.enabled}
-                    onCheckedChange={(checked) => setIntegrationSettings({
-                      ...integrationSettings,
-                      twilio: { ...integrationSettings.twilio, enabled: checked }
-                    })}
-                  />
-                </div>
-                <p className="text-sm text-muted-foreground mb-3">
-                  Envío de SMS y notificaciones
-                </p>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="twilio-account-sid">Account SID</Label>
-                    <Input
-                      id="twilio-account-sid"
-                      value={integrationSettings.twilio.accountSid}
-                      onChange={(e) => setIntegrationSettings({
-                        ...integrationSettings,
-                        twilio: { ...integrationSettings.twilio, accountSid: e.target.value }
-                      })}
-                      disabled={!integrationSettings.twilio.enabled}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="twilio-auth-token">Auth Token</Label>
-                    <Input
-                      id="twilio-auth-token"
-                      type="password"
-                      value={integrationSettings.twilio.authToken}
-                      onChange={(e) => setIntegrationSettings({
-                        ...integrationSettings,
-                        twilio: { ...integrationSettings.twilio, authToken: e.target.value }
-                      })}
-                      disabled={!integrationSettings.twilio.enabled}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="twilio-phone-number">Número de teléfono</Label>
-                    <Input
-                      id="twilio-phone-number"
-                      value={integrationSettings.twilio.phoneNumber}
-                      onChange={(e) => setIntegrationSettings({
-                        ...integrationSettings,
-                        twilio: { ...integrationSettings.twilio, phoneNumber: e.target.value }
-                      })}
-                      disabled={!integrationSettings.twilio.enabled}
-                    />
-                  </div>
-                </div>
-              </div>
+                )}
+              </Card>
             </div>
-            
-            <div className="flex justify-end mt-4">
-              <Button onClick={() => handleSave('integrations')}>
-                <Save className="h-4 w-4 mr-2" />
-                Guardar
-              </Button>
-            </div>
-          </Card>
-        </TabsContent>
-      </Tabs>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

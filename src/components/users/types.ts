@@ -17,6 +17,29 @@ export const DOCUMENT_TYPES: { value: DocumentType; label: string; help?: string
   { value: 'PASS', label: 'Pasaporte' },
 ];
 
+export type WorkScheduleType = 'full_time' | 'part_time';
+
+export interface DaySchedule {
+  enabled: boolean;
+  start: string;
+  end: string;
+}
+
+export type WeeklyWorkSchedule = Record<
+  'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday',
+  DaySchedule
+>;
+
+export const DEFAULT_USER_WORK_SCHEDULE: WeeklyWorkSchedule = {
+  monday: { enabled: true, start: '08:00', end: '18:00' },
+  tuesday: { enabled: true, start: '08:00', end: '18:00' },
+  wednesday: { enabled: true, start: '08:00', end: '18:00' },
+  thursday: { enabled: true, start: '08:00', end: '18:00' },
+  friday: { enabled: true, start: '08:00', end: '18:00' },
+  saturday: { enabled: true, start: '08:00', end: '14:00' },
+  sunday: { enabled: false, start: '09:00', end: '13:00' },
+};
+
 export interface User {
   id: string;
   name: string;
@@ -37,6 +60,9 @@ export interface User {
   createdAt: string;
   lastLogin?: string;
   avatar?: string;
+  agendaEnabled?: boolean;
+  workScheduleType?: WorkScheduleType;
+  workSchedule?: WeeklyWorkSchedule;
   customPermissions?: string[];
 }
 
@@ -45,6 +71,10 @@ export interface UserFormState {
   email: string;
   phone: string;
   initials: string;
+  avatar: string;
+  agendaEnabled: boolean;
+  workScheduleType: WorkScheduleType;
+  workSchedule: WeeklyWorkSchedule;
   /** Tipo de documento (DNI, CE, RUC, PASS). */
   documentType: DocumentType | '';
   /** Número de documento (sin símbolos). */

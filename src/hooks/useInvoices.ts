@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'sonner';
 import { apiClient } from '../utils/api/client';
+import { subscribeDataChanged } from '../services/eventBus';
 
 export interface InvoiceItem {
   tipo: 'producto' | 'servicio';
@@ -263,6 +264,9 @@ export const useInvoices = () => {
 
   useEffect(() => {
     fetchInvoices();
+    return subscribeDataChanged(['invoices', 'payments'], () => {
+      void fetchInvoices();
+    });
   }, [fetchInvoices]);
 
   return {

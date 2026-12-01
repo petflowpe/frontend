@@ -164,11 +164,8 @@ export const NAV_SECTIONS: NavSection[] = [
     label: 'Sistema',
     items: [
       { id: 'companies', label: 'Empresas', icon: Building2, color: 'text-blue-600' },
-      { id: 'users', label: 'Usuarios y Roles', icon: UsersIcon, color: 'text-purple-500' },
-      { id: 'staff', label: 'Personal', icon: UsersIcon, color: 'text-indigo-500' },
+      { id: 'staff', label: 'Personal y Equipo', icon: UsersIcon, color: 'text-indigo-500' },
       { id: 'settings', label: 'Configuración', icon: Settings2, color: 'text-gray-500' },
-      { id: 'user-settings', label: 'Mis Preferencias', icon: Sliders, color: 'text-slate-500' },
-      { id: 'prueba', label: 'Módulo Prueba', icon: Beaker, color: 'text-purple-600', badge: 'DEV' },
     ],
   },
 ];

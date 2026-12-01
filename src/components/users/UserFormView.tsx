@@ -1,18 +1,23 @@
-import { useState, type Dispatch, SetStateAction } from 'react';
+import { useState, useRef, type Dispatch, SetStateAction } from 'react';
 import {
   ArrowLeft,
   Briefcase,
   Building2,
+  Calendar,
+  Camera,
   ChevronRight,
+  Clock,
   CreditCard,
   Eye,
   EyeOff,
   KeyRound,
   Lock,
   Mail,
+  Phone,
   Plus,
   Save,
   Shield,
+  Trash2,
   UserRound,
 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -24,8 +29,41 @@ import { Separator } from '../ui/separator';
 import { Badge } from '../ui/badge';
 import { Switch } from '../ui/switch';
 import { NativeSelect } from './NativeSelect';
-import type { User, UserFormState, CompanyBranchOption, DocumentType } from './types';
+import type { User, UserFormState, CompanyBranchOption, DocumentType, WeeklyWorkSchedule, WorkScheduleType } from './types';
 import { DOCUMENT_TYPES } from './types';
+
+const WEEK_DAYS: { key: keyof WeeklyWorkSchedule; label: string }[] = [
+  { key: 'monday', label: 'Lunes' },
+  { key: 'tuesday', label: 'Martes' },
+  { key: 'wednesday', label: 'Miércoles' },
+  { key: 'thursday', label: 'Jueves' },
+  { key: 'friday', label: 'Viernes' },
+  { key: 'saturday', label: 'Sábado' },
+  { key: 'sunday', label: 'Domingo' },
+];
+
+function compressImageFile(file: File, maxSize = 240): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Archivo de imagen inválido'));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Canvas no disponible'));
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 import type { Role } from '../../hooks/useRoles';
 import { permissionsToDisplayList } from './permissionLabels';
 
@@ -68,6 +106,52 @@ export function UserFormView({
   const isEdit = mode === 'edit';
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, 240);
+      setFormData((prev) => ({ ...prev, avatar: dataUrl }));
+    } catch {
+      /* ignore invalid file */
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const applySchedulePreset = (type: WorkScheduleType) => {
+    if (type === 'full_time') {
+      setFormData((prev) => ({
+        ...prev,
+        workScheduleType: 'full_time',
+        workSchedule: {
+          monday: { enabled: true, start: '08:00', end: '18:00' },
+          tuesday: { enabled: true, start: '08:00', end: '18:00' },
+          wednesday: { enabled: true, start: '08:00', end: '18:00' },
+          thursday: { enabled: true, start: '08:00', end: '18:00' },
+          friday: { enabled: true, start: '08:00', end: '18:00' },
+          saturday: { enabled: true, start: '08:00', end: '14:00' },
+          sunday: { enabled: false, start: '09:00', end: '13:00' },
+        },
+      }));
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        workScheduleType: 'part_time',
+        workSchedule: {
+          monday: { enabled: true, start: '09:00', end: '13:00' },
+          tuesday: { enabled: true, start: '09:00', end: '13:00' },
+          wednesday: { enabled: true, start: '09:00', end: '13:00' },
+          thursday: { enabled: true, start: '09:00', end: '13:00' },
+          friday: { enabled: true, start: '09:00', end: '13:00' },
+          saturday: { enabled: false, start: '09:00', end: '13:00' },
+          sunday: { enabled: false, start: '09:00', end: '13:00' },
+        },
+      }));
+    }
+  };
 
   const title = isEdit ? 'Editar usuario' : 'Registrar Nuevo Usuario';
   const description = isEdit
@@ -101,43 +185,99 @@ export function UserFormView({
     );
 
     const gridBlock = (
-      <div className="grid flex-1 grid-cols-1 gap-6 xl:grid-cols-12 xl:gap-8">
-          {/* Información general — rejilla amplia */}
-          <Card className="border-border/70 bg-card/40 shadow-md backdrop-blur-sm xl:col-span-7 2xl:col-span-8">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg">Datos generales</CardTitle>
-              <CardDescription>Identificación, contacto, rol y sedes.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-                <div className="sm:col-span-8">
-                  <Label htmlFor="uc-name" className="text-sm font-medium">
-                    Nombre completo <span className="text-destructive">*</span>
-                  </Label>
-                  <Input
-                    id="uc-name"
-                    className={`mt-1.5 ${inputPremium}`}
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    placeholder="Ej. Juan Pérez"
-                    autoComplete="name"
+      <div className="flex flex-col gap-5">
+        {/* Datos generales */}
+        <Card className="border-border/70 bg-card/40 shadow-sm backdrop-blur-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-semibold">Datos generales y perfil</CardTitle>
+            <CardDescription>Foto, identificación, contacto, rol y unidades vehiculares.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Foto de perfil + Nombre completo + Iniciales */}
+            <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border/50 bg-muted/20 p-3.5">
+              <div className="relative shrink-0">
+                {formData.avatar ? (
+                  <img
+                    src={formData.avatar}
+                    alt="Foto de perfil"
+                    className="h-16 w-16 rounded-full object-cover border-2 border-primary/40 shadow-sm"
                   />
-                </div>
-                <div className="sm:col-span-4">
-                  <Label htmlFor="uc-initials" className="text-sm font-medium">
-                    Iniciales
-                  </Label>
-                  <Input
-                    id="uc-initials"
-                    className={`mt-1.5 ${inputPremium}`}
-                    value={formData.initials}
-                    onChange={(e) => setFormData({ ...formData, initials: e.target.value.slice(0, 12) })}
-                    placeholder="JP"
-                    autoComplete="off"
+                ) : (
+                  <div className="h-16 w-16 rounded-full bg-primary/15 text-primary flex items-center justify-center text-lg font-bold border border-primary/30">
+                    {(formData.initials || formData.name?.slice(0, 2) || 'US').toUpperCase()}
+                  </div>
+                )}
+              </div>
+              <div className="flex-1 min-w-[200px]">
+                <p className="text-sm font-medium">Foto de perfil</p>
+                <p className="text-xs text-muted-foreground">
+                  JPG o PNG. Se ajusta automáticamente para mostrar en el equipo y la agenda.
+                </p>
+                <div className="flex flex-wrap items-center gap-2 mt-2">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarUpload}
+                    className="hidden"
                   />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <Camera className="w-3.5 h-3.5 mr-1.5" />
+                    {formData.avatar ? 'Cambiar foto' : 'Subir foto'}
+                  </Button>
+                  {formData.avatar && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => setFormData({ ...formData, avatar: '' })}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 mr-1" />
+                      Quitar
+                    </Button>
+                  )}
                 </div>
               </div>
+            </div>
 
+            {/* Fila 1: Nombre completo (2/3) + Iniciales (1/3) */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 2fr) minmax(120px, 1fr)', gap: '16px' }}>
+              <div>
+                <Label htmlFor="uc-name" className="text-sm font-medium">
+                  Nombre completo <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="uc-name"
+                  className={`mt-1.5 ${inputPremium}`}
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="Ej. Juan Pérez"
+                  autoComplete="name"
+                />
+              </div>
+              <div>
+                <Label htmlFor="uc-initials" className="text-sm font-medium">
+                  Iniciales
+                </Label>
+                <Input
+                  id="uc-initials"
+                  className={`mt-1.5 ${inputPremium}`}
+                  value={formData.initials}
+                  onChange={(e) => setFormData({ ...formData, initials: e.target.value.slice(0, 12) })}
+                  placeholder="JP"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            {/* Fila 2: Correo electrónico + Número de celular asignado */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
               <div>
                 <Label htmlFor="uc-email" className="text-sm font-medium">
                   Correo electrónico <span className="text-destructive">*</span>
@@ -156,52 +296,27 @@ export function UserFormView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-                <div className="sm:col-span-4">
-                  <Label htmlFor="uc-doc-type" className="flex items-center gap-1.5 text-sm font-medium">
-                    <CreditCard className="text-muted-foreground size-4" />
-                    Tipo de documento
-                  </Label>
-                  <div className="mt-1.5">
-                    <NativeSelect
-                      id="uc-doc-type"
-                      value={formData.documentType || ''}
-                      onValueChange={(v) => setFormData({ ...formData, documentType: (v || '') as DocumentType | '' })}
-                      className={`${inputPremium} h-11`}
-                    >
-                      <option value="">— Sin documento —</option>
-                      {DOCUMENT_TYPES.map((d) => (
-                        <option key={d.value} value={d.value}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </NativeSelect>
-                  </div>
-                </div>
-                <div className="sm:col-span-8">
-                  <Label htmlFor="uc-doc-num" className="text-sm font-medium">
-                    Número de documento
-                  </Label>
+              <div>
+                <Label htmlFor="uc-phone" className="text-sm font-medium">
+                  Número de celular asignado
+                </Label>
+                <div className="relative mt-1.5">
+                  <Phone className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2" />
                   <Input
-                    id="uc-doc-num"
-                    className={`mt-1.5 ${inputPremium}`}
-                    value={formData.documentNumber}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        documentNumber: e.target.value.replace(/\s+/g, '').slice(0, 20),
-                      })
-                    }
-                    placeholder="Ej. 71234567"
-                    inputMode="text"
-                    autoComplete="off"
+                    id="uc-phone"
+                    type="tel"
+                    className={`${inputPremium} pl-10`}
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value.slice(0, 30) })}
+                    placeholder="Ej. 987 654 321"
+                    autoComplete="tel"
                   />
                 </div>
-                <p className="text-muted-foreground sm:col-span-12 -mt-1 text-[11px] leading-relaxed">
-                  Permite que el usuario inicie sesión también con su <strong>documento + contraseña</strong>.
-                </p>
               </div>
+            </div>
 
+            {/* Fila 3: Rol asignado + Tipo y Número de documento */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '16px' }}>
               <div>
                 <Label htmlFor="uc-role" className="flex items-center gap-2 text-sm font-medium">
                   <Shield className="text-muted-foreground size-4" />
@@ -226,92 +341,281 @@ export function UserFormView({
                     )}
                   </NativeSelect>
                 </div>
-                {modulesLine ? (
-                  <p className="text-muted-foreground mt-2 text-xs leading-relaxed text-violet-200/75 dark:text-violet-300/70">
-                    <span className="font-medium text-foreground/90">Módulos con acceso:</span> {modulesLine}
-                  </p>
-                ) : selectedRole ? (
-                  <p className="text-muted-foreground mt-2 text-xs">
-                    {selectedRole.description ?? 'Sin listado de permisos en este rol.'}
-                  </p>
-                ) : null}
               </div>
 
-              <div className="flex flex-col gap-3 rounded-xl border border-border/50 bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-2">
-                  <Building2 className="text-muted-foreground size-5 shrink-0" />
-                  <span className="text-sm font-medium">Acceso a sedes</span>
-                </div>
-                <div className="flex items-center gap-3 sm:justify-end">
-                  <Label htmlFor="uc-all-branches" className="text-muted-foreground cursor-pointer text-sm">
-                    Todas las sedes
-                  </Label>
-                  <Switch
-                    id="uc-all-branches"
-                    checked={formData.allBranchesAccess}
-                    onCheckedChange={(v) => {
-                      if (v) {
-                        setFormData({ ...formData, allBranchesAccess: true, branchIds: [] });
-                      } else {
-                        const ids = activeBranchOptions.map((b) => b.id);
-                        setFormData({ ...formData, allBranchesAccess: false, branchIds: ids });
-                      }
-                    }}
-                  />
+              <div>
+                <Label htmlFor="uc-doc-type" className="flex items-center gap-1.5 text-sm font-medium">
+                  <CreditCard className="text-muted-foreground size-4" />
+                  Tipo de documento
+                </Label>
+                <div className="mt-1.5">
+                  <NativeSelect
+                    id="uc-doc-type"
+                    value={formData.documentType || ''}
+                    onValueChange={(v) => setFormData({ ...formData, documentType: (v || '') as DocumentType | '' })}
+                    className={`${inputPremium} h-11`}
+                  >
+                    <option value="">— Sin documento —</option>
+                    {DOCUMENT_TYPES.map((d) => (
+                      <option key={d.value} value={d.value}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </NativeSelect>
                 </div>
               </div>
-              {!formData.allBranchesAccess ? (
-                <div className="rounded-xl border border-border/50 bg-muted/10 px-4 py-3">
-                  <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
-                    Elija las sedes a las que este usuario puede acceder (solo sedes habilitadas en configuración).
-                  </p>
-                  {activeBranchOptions.length === 0 ? (
-                    <p className="text-amber-600 dark:text-amber-400 text-sm">
-                      No hay sedes habilitadas. Créelas en «Unidades / Sedes» en el listado de usuarios.
-                    </p>
-                  ) : (
-                    <ul className="max-h-44 space-y-2.5 overflow-y-auto pr-1">
-                      {activeBranchOptions.map((b) => (
-                        <li key={b.id}>
-                          <label className="flex cursor-pointer items-center gap-3 text-sm">
-                            <input
-                              type="checkbox"
-                              className="border-input accent-cyan-600 size-4 rounded"
-                              checked={formData.branchIds.includes(b.id)}
-                              onChange={(e) => {
-                                const on = e.target.checked;
-                                setFormData({
-                                  ...formData,
-                                  branchIds: on
-                                    ? [...formData.branchIds, b.id]
-                                    : formData.branchIds.filter((id) => id !== b.id),
-                                });
-                              }}
-                            />
-                            <span>{b.nombre}</span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              ) : null}
-            </CardContent>
-          </Card>
 
-          {/* Credenciales — columna lateral */}
-          <Card className="border-border/70 bg-card/40 h-fit shadow-md backdrop-blur-sm xl:col-span-5 2xl:col-span-4">
-            <CardHeader className="pb-3">
+              <div>
+                <Label htmlFor="uc-doc-num" className="text-sm font-medium">
+                  Número de documento
+                </Label>
+                <Input
+                  id="uc-doc-num"
+                  className={`mt-1.5 ${inputPremium}`}
+                  value={formData.documentNumber}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      documentNumber: e.target.value.replace(/\s+/g, '').slice(0, 20),
+                    })
+                  }
+                  placeholder="Ej. 71234567"
+                  inputMode="text"
+                  autoComplete="off"
+                />
+              </div>
+            </div>
+
+            {modulesLine ? (
+              <p className="text-muted-foreground -mt-1 text-xs leading-relaxed text-violet-200/75 dark:text-violet-300/70">
+                <span className="font-medium text-foreground/90">Módulos con acceso:</span> {modulesLine}
+              </p>
+            ) : selectedRole ? (
+              <p className="text-muted-foreground -mt-1 text-xs">
+                {selectedRole.description ?? 'Sin listado de permisos en este rol.'}
+              </p>
+            ) : null}
+
+            {/* Fila 4: Acceso a unidades vehiculares */}
+            <div className="flex flex-col gap-3 rounded-xl border border-border/50 bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-2.5">
+                <Building2 className="text-muted-foreground size-5 shrink-0 mt-0.5" />
+                <div>
+                  <span className="text-sm font-medium">Acceso a unidades vehiculares</span>
+                  <p className="text-xs text-muted-foreground">
+                    Recomendado dejar «Todas las unidades» para que puedan rotar de vehículo cada día.
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <Label htmlFor="uc-all-branches" className="text-muted-foreground cursor-pointer text-sm">
+                  Todas las unidades
+                </Label>
+                <Switch
+                  id="uc-all-branches"
+                  checked={formData.allBranchesAccess}
+                  onCheckedChange={(v) => {
+                    if (v) {
+                      setFormData({ ...formData, allBranchesAccess: true, branchIds: [] });
+                    } else {
+                      const ids = activeBranchOptions.map((b) => b.id);
+                      setFormData({ ...formData, allBranchesAccess: false, branchIds: ids });
+                    }
+                  }}
+                />
+              </div>
+            </div>
+            {!formData.allBranchesAccess ? (
+              <div className="rounded-xl border border-border/50 bg-muted/10 px-4 py-3">
+                <p className="text-muted-foreground mb-3 text-xs leading-relaxed">
+                  Elija las unidades vehiculares a las que este usuario puede acceder (solo unidades habilitadas en configuración).
+                </p>
+                {activeBranchOptions.length === 0 ? (
+                  <p className="text-amber-600 dark:text-amber-400 text-sm">
+                    No hay unidades vehiculares habilitadas. Créelas en «Unidades Vehiculares» en el listado de usuarios.
+                  </p>
+                ) : (
+                  <ul
+                    className="max-h-40 overflow-y-auto pr-1"
+                    style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '8px' }}
+                  >
+                    {activeBranchOptions.map((b) => (
+                      <li key={b.id}>
+                        <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+                          <input
+                            type="checkbox"
+                            className="border-input accent-cyan-600 size-4 rounded"
+                            checked={formData.branchIds.includes(b.id)}
+                            onChange={(e) => {
+                              const on = e.target.checked;
+                              setFormData({
+                                ...formData,
+                                branchIds: on
+                                  ? [...formData.branchIds, b.id]
+                                  : formData.branchIds.filter((id) => id !== b.id),
+                              });
+                            }}
+                          />
+                          <span>{b.nombre}</span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        {/* Agenda y Horario individual (Tiempo completo / Tiempo parcial) */}
+        <Card className="border-border/70 bg-card/40 shadow-sm backdrop-blur-sm">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
-                <KeyRound className="text-primary size-5" />
-                <CardTitle className="text-lg">Credenciales de acceso</CardTitle>
+                <Calendar className="text-primary size-5" />
+                <div>
+                  <CardTitle className="text-base font-semibold">Agenda y Horario del colaborador</CardTitle>
+                  <CardDescription>
+                    Habilita si atiende citas y define su jornada (tiempo completo o parcial) independientemente del vehículo.
+                  </CardDescription>
+                </div>
               </div>
-              <CardDescription>Contraseña de ingreso al sistema.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
+              <div className="flex items-center gap-2.5">
+                <Label htmlFor="uc-agenda-enabled" className="text-sm font-medium cursor-pointer">
+                  Habilitar en agenda
+                </Label>
+                <Switch
+                  id="uc-agenda-enabled"
+                  checked={formData.agendaEnabled}
+                  onCheckedChange={(v) => setFormData({ ...formData, agendaEnabled: v })}
+                />
+              </div>
+            </div>
+          </CardHeader>
+
+          {formData.agendaEnabled && (
+            <CardContent className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">Tipo de jornada:</span>
+                </div>
+                <div className="inline-flex rounded-lg border border-border overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => applySchedulePreset('full_time')}
+                    className={`px-3.5 py-1.5 text-xs font-semibold transition ${
+                      formData.workScheduleType === 'full_time'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-background text-muted-foreground hover:bg-muted'
+                    }`}
+                  >
+                    Tiempo completo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applySchedulePreset('part_time')}
+                    className={`px-3.5 py-1.5 text-xs font-semibold border-l border-border transition ${
+                      formData.workScheduleType === 'part_time'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-background text-muted-foreground hover:bg-muted'
+                    }`}
+                  >
+                    Tiempo parcial
+                  </button>
+                </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+                  gap: '10px',
+                }}
+              >
+                {WEEK_DAYS.map(({ key, label }) => {
+                  const day = formData.workSchedule[key] ?? { enabled: false, start: '09:00', end: '13:00' };
+                  return (
+                    <div
+                      key={key}
+                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
+                        day.enabled ? 'border-border/70 bg-muted/20' : 'border-border/40 opacity-60'
+                      }`}
+                    >
+                      <label className="flex items-center gap-2 text-xs font-medium cursor-pointer min-w-[76px]">
+                        <input
+                          type="checkbox"
+                          checked={day.enabled}
+                          onChange={(e) =>
+                            setFormData((prev) => ({
+                              ...prev,
+                              workSchedule: {
+                                ...prev.workSchedule,
+                                [key]: { ...day, enabled: e.target.checked },
+                              },
+                            }))
+                          }
+                          className="accent-cyan-600 size-4 rounded"
+                        />
+                        <span>{label}</span>
+                      </label>
+                      {day.enabled ? (
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            type="time"
+                            value={day.start}
+                            onChange={(e) =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                workSchedule: {
+                                  ...prev.workSchedule,
+                                  [key]: { ...day, start: e.target.value },
+                                },
+                              }))
+                            }
+                            className="h-8 w-[92px] text-xs px-2"
+                          />
+                          <span className="text-xs text-muted-foreground">-</span>
+                          <Input
+                            type="time"
+                            value={day.end}
+                            onChange={(e) =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                workSchedule: {
+                                  ...prev.workSchedule,
+                                  [key]: { ...day, end: e.target.value },
+                                },
+                              }))
+                            }
+                            className="h-8 w-[92px] text-xs px-2"
+                          />
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">Libre</span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </CardContent>
+          )}
+        </Card>
+
+        {/* Credenciales de acceso — 2 columnas */}
+        <Card className="border-border/70 bg-card/40 shadow-sm backdrop-blur-sm">
+          <CardHeader className="pb-3">
+            <div className="flex items-center gap-2">
+              <KeyRound className="text-primary size-5" />
+              <CardTitle className="text-base font-semibold">Credenciales de acceso</CardTitle>
+            </div>
+            <CardDescription>Contraseña de ingreso al sistema.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px' }}>
               <div>
                 <Label htmlFor="uc-password" className="text-sm font-medium">
-                  Contraseña <span className="text-destructive">*</span>
+                  Contraseña {!isEdit && <span className="text-destructive">*</span>}
                 </Label>
                 <div className="relative mt-1.5">
                   <Input
@@ -320,7 +624,7 @@ export function UserFormView({
                     className={`${inputPremium} pr-11`}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    placeholder="Mínimo 8 caracteres"
+                    placeholder={isEdit ? 'Dejar vacío para no cambiar' : 'Mínimo 8 caracteres'}
                     autoComplete="new-password"
                   />
                   <button
@@ -335,7 +639,7 @@ export function UserFormView({
               </div>
               <div>
                 <Label htmlFor="uc-confirm" className="text-sm font-medium">
-                  Confirmar contraseña <span className="text-destructive">*</span>
+                  Confirmar contraseña {!isEdit && <span className="text-destructive">*</span>}
                 </Label>
                 <div className="relative mt-1.5">
                   <Input
@@ -357,9 +661,10 @@ export function UserFormView({
                   </button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     );
 
     const noteBlock =
@@ -395,9 +700,9 @@ export function UserFormView({
     );
 
     return (
-      <div className="animate-in fade-in zoom-in-95 duration-200 flex max-h-[min(88vh,860px)] min-h-0 w-full min-w-0 flex-col px-5 pt-2 pb-1 sm:px-6">
+      <div className="animate-in fade-in zoom-in-95 duration-200 flex max-h-[90vh] min-h-0 w-full min-w-0 flex-col px-5 pt-5 pb-4 sm:px-6">
         <div className="border-border/60 shrink-0 border-b pb-4">{headerBlock}</div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 pr-1">
           {gridBlock}
           {noteBlock}
         </div>

@@ -309,7 +309,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Error de red: backend no responde
       const msg = error instanceof Error ? error.message : '';
       if (typeof msg === 'string' && (msg.includes('fetch') || msg.includes('Failed') || msg.includes('Network') || msg.includes('Load'))) {
-        throw new Error('No se pudo conectar al servidor. Comprueba que el backend esté en ejecución (http://localhost:8000).');
+        throw new Error('No se pudo conectar al servidor. Comprueba que el backend esté en ejecución (http://127.0.0.1:8001).');
       }
       if (error instanceof Error) throw error;
       throw new Error('Error al iniciar sesión');

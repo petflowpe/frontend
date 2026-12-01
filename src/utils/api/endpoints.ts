@@ -185,6 +185,40 @@ export const API = {
     open: '/cash-sessions/open',
     close: (id: string | number) => `/cash-sessions/${id}/close`,
   },
+  entityTags: {
+    list: '/entity-tags',
+    syncAuto: '/entity-tags/sync-auto',
+    create: '/entity-tags',
+    update: (id: string | number) => `/entity-tags/${id}`,
+    delete: (id: string | number) => `/entity-tags/${id}`,
+    forEntity: (
+      entityType: 'pet' | 'client' | 'appointment' | 'service' | 'internal',
+      entityId: string | number
+    ) => `/entity-tags/${entityType}/${entityId}`,
+    attach: (
+      entityType: 'pet' | 'client' | 'appointment' | 'service' | 'internal',
+      entityId: string | number
+    ) => `/entity-tags/${entityType}/${entityId}/attach`,
+    detach: (
+      entityType: 'pet' | 'client' | 'appointment' | 'service' | 'internal',
+      entityId: string | number,
+      tagId: string | number
+    ) => `/entity-tags/${entityType}/${entityId}/detach/${tagId}`,
+    history: (
+      entityType: 'pet' | 'client' | 'appointment' | 'service' | 'internal',
+      entityId: string | number
+    ) => `/entity-tags/${entityType}/${entityId}/history`,
+  },
+  consents: {
+    templates: '/consents/templates',
+    templateById: (id: string | number) => `/consents/templates/${id}`,
+    list: '/consents',
+    issue: '/consents/issue',
+    signInPerson: (id: string | number) => `/consents/${id}/sign-in-person`,
+    revoke: (id: string | number) => `/consents/${id}/revoke`,
+    publicShow: (token: string) => `/public/consents/${token}`,
+    publicSign: (token: string) => `/public/consents/${token}/sign`,
+  },
   correlatives: {
     syncSunat: (branchId: string | number) => `/branches/${branchId}/correlatives/sync-sunat-config`,
   },

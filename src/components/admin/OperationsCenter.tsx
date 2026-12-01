@@ -54,9 +54,9 @@ function statusLabelOf(status: string): string {
 }
 
 function severityClass(severity?: string): string {
-  if (severity === 'critical') return 'border-red-300 bg-red-50 text-red-800';
-  if (severity === 'high') return 'border-amber-300 bg-amber-50 text-amber-900';
-  return 'border-slate-200 bg-slate-50 text-slate-700';
+  if (severity === 'critical') return 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200';
+  if (severity === 'high') return 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200';
+  return 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 text-slate-700 dark:text-slate-200';
 }
 
 export function OperationsCenter() {

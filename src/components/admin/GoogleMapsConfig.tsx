@@ -7,8 +7,11 @@ import { Label } from '../ui/label';
 import { Alert, AlertDescription } from '../ui/alert';
 import { Badge } from '../ui/badge';
 import { toast } from 'sonner';
+import { apiClient } from '../../utils/api/client';
+import { getStoredCompanyId } from '../../utils/appointmentMappers';
 
-export function GoogleMapsConfig() {
+export function GoogleMapsConfig({ companyId }: { companyId?: number | null } = {}) {
+  const cid = companyId ?? getStoredCompanyId() ?? 1;
   const [apiKey, setApiKey] = useState('');
   const [savedApiKey, setSavedApiKey] = useState('');
   const [isValidating, setIsValidating] = useState(false);
@@ -16,21 +19,36 @@ export function GoogleMapsConfig() {
   const [showApiKey, setShowApiKey] = useState(false);
   const [enabledApis, setEnabledApis] = useState<string[]>([]);
 
-  // Cargar API Key guardada al montar
+  // Cargar API Key guardada desde BD (con fallback local/env)
   useEffect(() => {
-    const saved = localStorage.getItem('google_maps_api_key') || '';
-    const envKey = typeof import.meta !== 'undefined' && import.meta.env?.VITE_GOOGLE_MAPS_API_KEY 
-      ? import.meta.env.VITE_GOOGLE_MAPS_API_KEY 
-      : '';
-    
-    const finalKey = saved || envKey;
-    
-    if (finalKey) {
-      setSavedApiKey(finalKey);
-      setApiKey(finalKey);
-      validateApiKey(finalKey);
-    }
-  }, []);
+    let cancelled = false;
+    (async () => {
+      let dbKey = '';
+      try {
+        const res = await apiClient.get<{ data?: { config?: { api_key?: string } } }>(
+          `/companies/${cid}/config/google_maps`
+        );
+        dbKey = res?.data?.config?.api_key || '';
+      } catch {
+        /* fallback */
+      }
+      if (cancelled) return;
+      const saved = dbKey || localStorage.getItem('google_maps_api_key') || '';
+      const envKey = typeof import.meta !== 'undefined' && import.meta.env?.VITE_GOOGLE_MAPS_API_KEY
+        ? import.meta.env.VITE_GOOGLE_MAPS_API_KEY
+        : '';
+      const finalKey = saved || envKey;
+      if (finalKey) {
+        localStorage.setItem('google_maps_api_key', finalKey);
+        setSavedApiKey(finalKey);
+        setApiKey(finalKey);
+        validateApiKey(finalKey);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [cid]);
 
   // Validar API Key
   const validateApiKey = async (key: string) => {
@@ -69,29 +87,37 @@ export function GoogleMapsConfig() {
     }
   };
 
-  // Guardar API Key
-  const handleSave = () => {
+  // Guardar API Key en BD + caché local para el loader del mapa
+  const handleSave = async () => {
     if (!apiKey) {
-      toast.error('⚠️ Ingresa una API Key válida');
+      toast.error('Ingresa una API Key válida');
       return;
     }
 
-    localStorage.setItem('google_maps_api_key', apiKey);
-    setSavedApiKey(apiKey);
-    toast.success('✅ API Key guardada correctamente');
-    
-    // Validar después de guardar
-    validateApiKey(apiKey);
+    try {
+      await apiClient.put(`/companies/${cid}/config/google_maps`, { api_key: apiKey.trim() });
+      localStorage.setItem('google_maps_api_key', apiKey.trim());
+      setSavedApiKey(apiKey.trim());
+      toast.success('API Key guardada en el servidor correctamente');
+      validateApiKey(apiKey.trim());
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'No se pudo guardar la API Key');
+    }
   };
 
   // Limpiar API Key
-  const handleClear = () => {
+  const handleClear = async () => {
+    try {
+      await apiClient.put(`/companies/${cid}/config/google_maps`, { api_key: '' });
+    } catch {
+      /* ignore */
+    }
     setApiKey('');
     setSavedApiKey('');
     setValidationStatus('idle');
     setEnabledApis([]);
     localStorage.removeItem('google_maps_api_key');
-    toast.info('🗑️ API Key eliminada');
+    toast.info('API Key eliminada');
   };
 
   const requiredApis = [

@@ -7,6 +7,8 @@ import {
   DEFAULT_SERVICE_TAGS,
   DEFAULT_STAFF_TAGS,
   PET_BEHAVIORS,
+  PET_CAT_BREEDS,
+  PET_DOG_BREEDS,
   PET_TEMPERAMENTS,
 } from '../config/defaults';
 import { apiClient } from '../utils/api/client';
@@ -73,8 +75,14 @@ export function usePetConfigurations(companyId?: number | null) {
           : DEFAULT_SPECIES;
       setSpeciesList(species);
 
-      const dogB = Array.isArray(configs.dog_breeds) ? (configs.dog_breeds as string[]) : [];
-      const catB = Array.isArray(configs.cat_breeds) ? (configs.cat_breeds as string[]) : [];
+      const dogB =
+        Array.isArray(configs.dog_breeds) && (configs.dog_breeds as string[]).length > 0
+          ? (configs.dog_breeds as string[])
+          : [...PET_DOG_BREEDS];
+      const catB =
+        Array.isArray(configs.cat_breeds) && (configs.cat_breeds as string[]).length > 0
+          ? (configs.cat_breeds as string[])
+          : [...PET_CAT_BREEDS];
       setDogBreeds(dogB);
       setCatBreeds(catB);
 
@@ -84,13 +92,8 @@ export function usePetConfigurations(companyId?: number | null) {
           : {};
       const merged: Record<string, string[]> = {};
       species.forEach((s: string) => {
-        merged[s] = Array.isArray(bySpecies[s])
-          ? bySpecies[s]
-          : s === 'Perro'
-            ? dogB
-            : s === 'Gato'
-              ? catB
-              : [];
+        const fromMap = Array.isArray(bySpecies[s]) && bySpecies[s].length > 0 ? bySpecies[s] : null;
+        merged[s] = fromMap ?? (s === 'Perro' ? dogB : s === 'Gato' ? catB : []);
       });
       setBreedsBySpecies(merged);
 

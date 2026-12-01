@@ -895,15 +895,27 @@ export function Routes({ onNavigate }: { onNavigate?: (tab: string) => void }) {
             GPS Tracking Público
           </Button>
           
-          <Button variant="outline" className="text-green-600 border-green-200 hover:bg-green-50" onClick={() => {
-            const message = encodeURIComponent("¡Hola! 🐾 Tu groomer de SmartPet está en camino. Sigue su ubicación en tiempo real aquí: https://smartpet-demo.vercel.app/track/SPT-88291");
+          <Button variant="outline" className="text-green-600 border-green-200 hover:bg-green-50 dark:border-green-800 dark:text-green-400 dark:hover:bg-green-950/40" onClick={() => {
+            const firstStopWithCode = dailyRoutes
+              .flatMap((r: any) => r.stops || [])
+              .find((s: any) => s?.trackingCode || s?.tracking_code || s?.appointment?.tracking_code);
+            const trackingCode = firstStopWithCode?.trackingCode || firstStopWithCode?.tracking_code || firstStopWithCode?.appointment?.tracking_code;
+            const origin = typeof window !== 'undefined' ? window.location.origin : '';
+            const trackUrl = trackingCode
+              ? `${origin}/?tracking=${encodeURIComponent(trackingCode)}`
+              : `${origin}/?tracking=`;
+            const message = encodeURIComponent(
+              trackingCode
+                ? `¡Hola! 🐾 Tu equipo de SmartPet está en camino. Sigue tu atención en tiempo real aquí: ${trackUrl}`
+                : `¡Hola! 🐾 Tu equipo de SmartPet está en camino. Puedes consultar el seguimiento en vivo aquí: ${trackUrl}`
+            );
             window.open(`https://wa.me/?text=${message}`, '_blank');
             toast.success('📱 Abriendo WhatsApp', {
-              description: 'Listo para enviar al cliente'
+              description: trackingCode ? `Enlace de seguimiento ${trackingCode}` : 'Listo para enviar al cliente'
             });
           }}>
             <MessageCircle className="h-4 w-4 mr-2" />
-            Enviar Demo WhatsApp
+            Enviar enlace WhatsApp
           </Button>
           <Button variant="outline" onClick={() => setShowVehicleZones(true)}>
             <Car className="h-4 w-4 mr-2" />

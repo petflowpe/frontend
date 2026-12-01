@@ -8,7 +8,16 @@ import { useRoles } from '../hooks/useRoles';
 import { UserListView } from './users/UserListView';
 import { UserCreateView } from './users/UserCreateView';
 import { UserEditView } from './users/UserEditView';
-import type { UserManagementView, User, UserFormState, CompanyBranchOption, DocumentType } from './users/types';
+import {
+  DEFAULT_USER_WORK_SCHEDULE,
+  type UserManagementView,
+  type User,
+  type UserFormState,
+  type CompanyBranchOption,
+  type DocumentType,
+  type WeeklyWorkSchedule,
+  type WorkScheduleType,
+} from './users/types';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
@@ -73,6 +82,10 @@ export function UserManagement({
     email: '',
     phone: '',
     initials: '',
+    avatar: '',
+    agendaEnabled: false,
+    workScheduleType: 'full_time',
+    workSchedule: { ...DEFAULT_USER_WORK_SCHEDULE },
     documentType: 'DNI',
     documentNumber: '',
     allBranchesAccess: true,
@@ -125,6 +138,10 @@ export function UserManagement({
     created_at?: string;
     phone?: string | null;
     initials?: string | null;
+    avatar?: string | null;
+    agenda_enabled?: boolean | null;
+    work_schedule_type?: WorkScheduleType | null;
+    work_schedule?: WeeklyWorkSchedule | null;
     document_type?: string | null;
     document_number?: string | null;
     all_branches_access?: boolean | null;
@@ -135,6 +152,10 @@ export function UserManagement({
     email: row.email ?? '',
     phone: row.phone ?? '',
     initials: row.initials ?? undefined,
+    avatar: row.avatar ?? undefined,
+    agendaEnabled: Boolean(row.agenda_enabled),
+    workScheduleType: row.work_schedule_type ?? 'full_time',
+    workSchedule: row.work_schedule ?? undefined,
     documentType: (row.document_type as DocumentType | null) ?? null,
     documentNumber: row.document_number ?? null,
     allBranchesAccess: row.all_branches_access,
@@ -350,6 +371,10 @@ export function UserManagement({
       email: '',
       phone: '',
       initials: '',
+      avatar: '',
+      agendaEnabled: false,
+      workScheduleType: 'full_time',
+      workSchedule: { ...DEFAULT_USER_WORK_SCHEDULE },
       documentType: 'DNI',
       documentNumber: '',
       allBranchesAccess: true,
@@ -394,6 +419,12 @@ export function UserManagement({
       email: user.email,
       phone: user.phone,
       initials: user.initials ?? '',
+      avatar: user.avatar ?? '',
+      agendaEnabled: Boolean(user.agendaEnabled),
+      workScheduleType: user.workScheduleType ?? 'full_time',
+      workSchedule: user.workSchedule
+        ? { ...DEFAULT_USER_WORK_SCHEDULE, ...user.workSchedule }
+        : { ...DEFAULT_USER_WORK_SCHEDULE },
       documentType: (user.documentType as DocumentType) || 'DNI',
       documentNumber: user.documentNumber ?? '',
       allBranchesAccess: user.allBranchesAccess !== false,
@@ -449,7 +480,7 @@ export function UserManagement({
 
     const haySedesActivas = companyBranches.some((b) => b.activo);
     if (!formData.allBranchesAccess && haySedesActivas && formData.branchIds.length === 0) {
-      toast.error('Seleccione al menos una sede habilitada o active «Todas las sedes».');
+      toast.error('Seleccione al menos una unidad vehicular habilitada o active «Todas las unidades».');
       return;
     }
 
@@ -477,6 +508,10 @@ export function UserManagement({
             active: formData.status === 'active',
             phone: formData.phone.trim() || null,
             initials: formData.initials.trim() || null,
+            avatar: formData.avatar || null,
+            agenda_enabled: formData.agendaEnabled,
+            work_schedule_type: formData.workScheduleType,
+            work_schedule: formData.workSchedule,
             ...documentPayload,
             ...branchPayload,
           },
@@ -496,6 +531,10 @@ export function UserManagement({
           active: formData.status === 'active',
           phone: formData.phone.trim() || undefined,
           initials: formData.initials.trim() || undefined,
+          avatar: formData.avatar || undefined,
+          agenda_enabled: formData.agendaEnabled,
+          work_schedule_type: formData.workScheduleType,
+          work_schedule: formData.workSchedule,
           ...(docNumber ? { document_type: docType, document_number: docNumber } : {}),
           ...(companyId ? { company_id: companyId } : {}),
           ...branchPayload,
@@ -620,7 +659,10 @@ export function UserManagement({
             if (!open) closeCreateModal();
           }}
         >
-          <DialogContent className="flex max-h-[92vh] max-w-[min(920px,96vw)] flex-col gap-0 overflow-hidden border-border bg-card p-0 shadow-2xl sm:rounded-xl">
+          <DialogContent
+            style={{ width: '96vw', maxWidth: '880px', maxHeight: '90vh' }}
+            className="flex flex-col gap-0 overflow-hidden border-border bg-card p-0 shadow-2xl sm:rounded-xl"
+          >
             {editingUser ? (
               <UserEditView
                 {...formViewProps}

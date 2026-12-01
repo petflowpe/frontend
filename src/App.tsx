@@ -18,6 +18,7 @@ import { canAccessModule } from './utils/permissions';
 import { getStoredTheme, applyTheme, setTheme, subscribeToSystemPreference } from './utils/theme';
 import { ShortcutsModal } from './components/ShortcutsModal';
 import { setI18nLanguage } from './i18n';
+import { notifyDataChanged } from './services/eventBus';
 
 // 🚀 LAZY LOADING: Optimización de carga inicial
 // Los componentes pesados se cargan solo cuando son necesarios
@@ -45,9 +46,7 @@ const AccountingConfig = lazy(() => import('./components/AccountingConfig').then
 const FinancialManagement = lazy(() => import('./components/FinancialManagement').then(m => ({ default: m.FinancialManagement })));
 const ExportsReports = lazy(() => import('./components/ExportsReports').then(m => ({ default: m.ExportsReports })));
 const NotificationsImproved = lazy(() => import('./components/NotificationsImproved').then(m => ({ default: m.NotificationsImproved })));
-const UserManagement = lazy(() => import('./components/UserManagement').then(m => ({ default: m.UserManagement })));
 const CompanyManagement = lazy(() => import('./components/CompanyManagement').then(m => ({ default: m.CompanyManagement })));
-const UserSettingsPage = lazy(() => import('./components/UserSettingsPage').then(m => ({ default: m.UserSettingsPage })));
 const AppointmentConfirmation = lazy(() => import('./components/AppointmentConfirmation').then(m => ({ default: m.AppointmentConfirmation })));
 
 // 🇵🇪 SUNAT
@@ -59,10 +58,10 @@ const SUNATReports = lazy(() => import('./components/SUNATReports').then(m => ({
 // 🆕 NUEVOS COMPONENTES
 const LiveChat = lazy(() => import('./components/booking/LiveChat').then(m => ({ default: m.LiveChat })));
 const BookingTracking = lazy(() => import('./components/booking/BookingTracking').then(m => ({ default: m.BookingTracking })));
+const PublicConsentSignPage = lazy(() => import('./components/consents/PublicConsentSignPage').then(m => ({ default: m.PublicConsentSignPage })));
 const DataExport = lazy(() => import('./components/DataExport').then(m => ({ default: m.DataExport })));
 const PasswordRecovery = lazy(() => import('./components/auth/PasswordRecovery').then(m => ({ default: m.PasswordRecovery })));
 const ResetPassword = lazy(() => import('./components/auth/ResetPassword').then(m => ({ default: m.ResetPassword })));
-const Prueba = lazy(() => import('./components/Prueba').then(m => ({ default: m.Prueba })));
 
 // Default Exports
 const VetClinicPublic = lazy(() => import('./pages/VetClinicPublic'));
@@ -331,6 +330,7 @@ function AppContent() {
     setIsAuthenticated(true);
     setCurrentUser(user);
     setActiveTab('dashboard');
+    notifyDataChanged('auth', { action: 'login', userId: user?.id });
   };
 
   const handleLogout = async () => {
@@ -347,6 +347,7 @@ function AppContent() {
       localStorage.removeItem('smartpet_user');
       apiClient.setToken(null);
       clearSession();
+      notifyDataChanged('auth', { action: 'logout' });
       setIsAuthenticated(false);
       setCurrentUser(null);
       setActiveTab('dashboard');
@@ -371,6 +372,19 @@ function AppContent() {
   };
 
   const userPermissions = currentUser?.permissions || [];
+
+  const publicConsentToken =
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('consent_token') || undefined
+      : undefined;
+
+  if (publicConsentToken) {
+    return (
+      <Suspense fallback={<LoadingSpinner />}>
+        <PublicConsentSignPage token={publicConsentToken} />
+      </Suspense>
+    );
+  }
 
   const publicTrackingCode =
     typeof window !== 'undefined'
@@ -502,7 +516,7 @@ function AppContent() {
       case 'invoicing': return <Invoicing currentUser={currentUser} />;
       case 'payments': return <Payments />;
       case 'treasury': return <Treasury />;
-      case 'staff': return <Staff />;
+      case 'staff': return <Staff currentUser={currentUser} currentUserId={currentUser.id} companyId={currentUser.companyId} />;
       case 'reports': return <Reports />;
       case 'settings': return <Settings currentUser={currentUser} />;
       case 'cash-register': return <CashRegister />;
@@ -511,8 +525,8 @@ function AppContent() {
       case 'financial': return <FinancialManagement />;
       case 'exports': return <ExportsReports />;
       case 'notifications': return <NotificationsImproved onNavigate={setActiveTab} />;
-      case 'user-settings': return <UserSettingsPage />;
-      case 'users': return <UserManagement currentUser={currentUser} currentUserId={currentUser.id} companyId={currentUser.companyId} />;
+      case 'user-settings': return <Settings currentUser={currentUser} />;
+      case 'users': return <Staff currentUser={currentUser} currentUserId={currentUser.id} companyId={currentUser.companyId} />;
       case 'companies': return <CompanyManagement currentUser={currentUser} />;
       case 'loyalty': return <LoyaltyDashboard />;
       case 'reviews': return <ReviewsPanel />;
@@ -546,7 +560,6 @@ function AppContent() {
 
       // Otros
       case 'data-export': return <DataExport />;
-      case 'prueba': return <Prueba onNavigate={setActiveTab} />;
       
       default: return <Dashboard onNavigate={setActiveTab} />;
     }

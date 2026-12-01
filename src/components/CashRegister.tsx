@@ -60,6 +60,7 @@ export function CashRegister() {
     daySummary,
     loading,
     summaryLoading,
+    closing,
     openSession,
     closeSession,
     addMovement,
@@ -155,7 +156,7 @@ export function CashRegister() {
   const handleOpenSession = async () => {
     const startAmount = parseFloat(startingCashInput);
     if (!branchId) {
-      toast.error('Seleccione una sucursal');
+      toast.error('Seleccione una unidad vehicular');
       return;
     }
     if (isNaN(startAmount)) {
@@ -232,7 +233,7 @@ export function CashRegister() {
   };
 
   const handleCloseSession = async () => {
-    if (!currentSession) return;
+    if (!currentSession || closing) return;
     const actualCash = parseFloat(cashCountInput);
     if (isNaN(actualCash)) {
       toast.error('Ingrese el monto contado');
@@ -243,7 +244,7 @@ export function CashRegister() {
       setShowCloseDialog(false);
       setCashCountInput('');
     } catch {
-      /* handled */
+      /* toast en closeSession */
     }
   };
 
@@ -274,7 +275,7 @@ export function CashRegister() {
           {branches.length > 1 && (
             <Select value={String(branchId)} onValueChange={(v) => setBranchId(parseInt(v, 10))}>
               <SelectTrigger className="w-48">
-                <SelectValue placeholder="Sucursal" />
+                <SelectValue placeholder="Unidad Vehicular" />
               </SelectTrigger>
               <SelectContent>
                 {branches.map((b) => (
@@ -505,7 +506,7 @@ export function CashRegister() {
           {branchId ? (
             <CorrelativesPanel branchId={branchId} />
           ) : (
-            <p className="text-slate-500">Seleccione una sucursal con correlativos configurados.</p>
+            <p className="text-slate-500">Seleccione una unidad vehicular con correlativos configurados.</p>
           )}
         </TabsContent>
       </Tabs>
@@ -666,8 +667,8 @@ export function CashRegister() {
             placeholder="Monto contado"
           />
           <DialogFooter>
-            <Button variant="destructive" onClick={handleCloseSession}>
-              Cerrar turno
+            <Button variant="destructive" onClick={handleCloseSession} disabled={closing}>
+              {closing ? 'Cerrando…' : 'Cerrar turno'}
             </Button>
           </DialogFooter>
         </DialogContent>

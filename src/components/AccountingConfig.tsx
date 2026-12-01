@@ -1,17 +1,56 @@
-import { useState } from 'react';
-import { BookOpen, Plus, Edit2, Trash2, Save, Search } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { BookOpen, Plus, Save, Search, FileSpreadsheet, RefreshCw, Loader2 } from 'lucide-react';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
+import { Badge } from './ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from './ui/dialog';
 import { ACCOUNTING_ACCOUNTS_PERU, DEFAULT_ACCOUNTING_MAPPINGS, VOUCHER_TYPES_SUNAT, IGV_RATES_PERU } from '../config/accounting-peru';
+import { apiClient } from '../utils/api/client';
+import { useCompanies } from '../hooks/useCompanies';
+import { toast } from 'sonner';
+
+interface CustomAccount {
+  code: string;
+  name: string;
+  type: string;
+  parent?: string;
+  custom?: boolean;
+}
+
+interface AccountingEntryRecord {
+  id: number;
+  number: string;
+  date: string;
+  description: string | null;
+  total_debit: number;
+  total_credit: number;
+  lines?: Array<{ account_code: string; account_name?: string; debit: number; credit: number }>;
+}
 
 export function AccountingConfig() {
+  const { companies } = useCompanies();
+  const companyId = companies[0]?.id ?? 1;
+
   const [searchTerm, setSearchTerm] = useState('');
-  const [selectedAccount, setSelectedAccount] = useState<string | null>(null);
   const [showNewAccount, setShowNewAccount] = useState(false);
-  const [accountMappings, setAccountMappings] = useState(DEFAULT_ACCOUNTING_MAPPINGS);
+  const [customAccounts, setCustomAccounts] = useState<CustomAccount[]>([]);
+  const [savingAccount, setSavingAccount] = useState(false);
+  const [entries, setEntries] = useState<AccountingEntryRecord[]>([]);
+  const [loadingEntries, setLoadingEntries] = useState(false);
+  const [showNewEntry, setShowNewEntry] = useState(false);
+  const [savingEntry, setSavingEntry] = useState(false);
+  const [newEntry, setNewEntry] = useState({
+    date: new Date().toISOString().split('T')[0],
+    description: '',
+    debitCode: '1011',
+    debitName: 'Caja',
+    creditCode: '7041',
+    creditName: 'Prestación de servicios',
+    amount: '',
+  });
+  const [accountMappings] = useState(DEFAULT_ACCOUNTING_MAPPINGS);
 
   const [newAccount, setNewAccount] = useState({
     code: '',
@@ -20,19 +59,95 @@ export function AccountingConfig() {
     parent: ''
   });
 
-  // Convertir ACCOUNTING_ACCOUNTS_PERU a array para renderizado
-  const accountsArray = Object.values(ACCOUNTING_ACCOUNTS_PERU);
+  const loadAccountingData = useCallback(async () => {
+    setLoadingEntries(true);
+    try {
+      const [cfgRes, entriesRes] = await Promise.all([
+        apiClient.get<{ data?: any }>(`/companies/${companyId}/config/accounting_settings`).catch(() => null),
+        apiClient.get<{ data?: AccountingEntryRecord[] }>('/accounting-entries', { per_page: '50' }).catch(() => ({ data: [] })),
+      ]);
+      const cfg = (cfgRes as any)?.data ?? cfgRes;
+      if (cfg && Array.isArray(cfg.custom_accounts)) {
+        setCustomAccounts(cfg.custom_accounts);
+      }
+      const list = Array.isArray((entriesRes as any)?.data) ? (entriesRes as any).data : [];
+      setEntries(list);
+    } finally {
+      setLoadingEntries(false);
+    }
+  }, [companyId]);
 
-  const filteredAccounts = accountsArray.filter((account: any) => 
-    account.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    account.name.toLowerCase().includes(searchTerm.toLowerCase())
+  useEffect(() => {
+    void loadAccountingData();
+  }, [loadAccountingData]);
+
+  // Combinar PCGE oficial + cuentas personalizadas guardadas en BD
+  const accountsArray: CustomAccount[] = [
+    ...(Object.values(ACCOUNTING_ACCOUNTS_PERU) as CustomAccount[]),
+    ...customAccounts,
+  ];
+
+  const filteredAccounts = accountsArray.filter((account: any) =>
+    String(account.code || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+    String(account.name || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const handleSaveNewAccount = () => {
-    // Aquí iría la lógica para guardar la cuenta
-    console.log('Guardando nueva cuenta:', newAccount);
-    setShowNewAccount(false);
-    setNewAccount({ code: '', name: '', type: 'Activo', parent: '' });
+  const handleSaveNewAccount = async () => {
+    const code = newAccount.code.trim();
+    const name = newAccount.name.trim();
+    if (!code || !name) {
+      toast.error('Código y nombre son obligatorios');
+      return;
+    }
+    if (accountsArray.some((a) => a.code === code)) {
+      toast.error(`Ya existe una cuenta con el código ${code}`);
+      return;
+    }
+
+    const updated = [...customAccounts, { code, name, type: newAccount.type, parent: newAccount.parent.trim(), custom: true }];
+    setSavingAccount(true);
+    try {
+      await apiClient.put(`/companies/${companyId}/config/accounting_settings`, {
+        config: { custom_accounts: updated },
+      });
+      setCustomAccounts(updated);
+      setShowNewAccount(false);
+      setNewAccount({ code: '', name: '', type: 'Activo', parent: '' });
+      toast.success(`Cuenta ${code} guardada en base de datos`);
+    } catch (e: any) {
+      toast.error(e?.message || 'Error al guardar la cuenta contable');
+    } finally {
+      setSavingAccount(false);
+    }
+  };
+
+  const handleCreateEntry = async () => {
+    const amount = Number(newEntry.amount);
+    if (!newEntry.date || !newEntry.description.trim() || !Number.isFinite(amount) || amount <= 0) {
+      toast.error('Completa fecha, glosa y un monto válido mayor a 0');
+      return;
+    }
+    setSavingEntry(true);
+    try {
+      await apiClient.post('/accounting-entries', {
+        company_id: companyId,
+        date: newEntry.date,
+        type: 'manual',
+        description: newEntry.description.trim(),
+        lines: [
+          { account_code: newEntry.debitCode.trim(), account_name: newEntry.debitName.trim(), debit: amount, credit: 0 },
+          { account_code: newEntry.creditCode.trim(), account_name: newEntry.creditName.trim(), debit: 0, credit: amount },
+        ],
+      });
+      toast.success('Asiento contable registrado (partida doble cuadrada)');
+      setShowNewEntry(false);
+      setNewEntry((prev) => ({ ...prev, description: '', amount: '' }));
+      await loadAccountingData();
+    } catch (e: any) {
+      toast.error(e?.message || 'Error al registrar el asiento contable');
+    } finally {
+      setSavingEntry(false);
+    }
   };
 
   return (
@@ -365,8 +480,115 @@ export function AccountingConfig() {
         </div>
 
         <p className="text-sm text-muted-foreground mt-4">
-          Total: {filteredAccounts.length} cuentas contables
+          Total: {filteredAccounts.length} cuentas contables ({customAccounts.length} personalizadas en BD)
         </p>
+      </Card>
+
+      {/* Asientos Contables Reales (BD) */}
+      <Card className="p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-lg font-semibold flex items-center gap-2">
+              <FileSpreadsheet className="h-5 w-5 text-primary" />
+              Libro de Asientos Contables (Base de Datos)
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              Registro real de asientos con validación de partida doble (Debe = Haber)
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => void loadAccountingData()} disabled={loadingEntries}>
+              <RefreshCw className={`h-4 w-4 mr-1 ${loadingEntries ? 'animate-spin' : ''}`} />
+              Actualizar
+            </Button>
+            <Dialog open={showNewEntry} onOpenChange={setShowNewEntry}>
+              <DialogTrigger asChild>
+                <Button size="sm">
+                  <Plus className="h-4 w-4 mr-1" />
+                  Nuevo Asiento
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-xl">
+                <DialogHeader>
+                  <DialogTitle>Registrar Asiento Contable</DialogTitle>
+                  <DialogDescription>
+                    Ingresa un asiento cuadrado (el mismo monto se registra en Debe y Haber).
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-3">
+                  <div className="space-y-1.5">
+                    <Label>Fecha *</Label>
+                    <Input type="date" value={newEntry.date} onChange={(e) => setNewEntry({ ...newEntry, date: e.target.value })} />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Monto (S/) *</Label>
+                    <Input type="number" min="0.01" step="0.01" value={newEntry.amount} onChange={(e) => setNewEntry({ ...newEntry, amount: e.target.value })} placeholder="0.00" />
+                  </div>
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <Label>Glosa / Descripción *</Label>
+                    <Input value={newEntry.description} onChange={(e) => setNewEntry({ ...newEntry, description: e.target.value })} placeholder="Ej. Registro de pago de alquiler mensual" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Cuenta Debe (Código)</Label>
+                    <Input value={newEntry.debitCode} onChange={(e) => setNewEntry({ ...newEntry, debitCode: e.target.value })} placeholder="1011" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Nombre Cuenta Debe</Label>
+                    <Input value={newEntry.debitName} onChange={(e) => setNewEntry({ ...newEntry, debitName: e.target.value })} placeholder="Caja" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Cuenta Haber (Código)</Label>
+                    <Input value={newEntry.creditCode} onChange={(e) => setNewEntry({ ...newEntry, creditCode: e.target.value })} placeholder="7041" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Nombre Cuenta Haber</Label>
+                    <Input value={newEntry.creditName} onChange={(e) => setNewEntry({ ...newEntry, creditName: e.target.value })} placeholder="Ingresos por servicios" />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" onClick={() => setShowNewEntry(false)}>Cancelar</Button>
+                  <Button onClick={() => void handleCreateEntry()} disabled={savingEntry}>
+                    {savingEntry ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Save className="h-4 w-4 mr-2" />}
+                    Guardar Asiento
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </div>
+
+        <div className="border rounded-lg overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b bg-muted/50">
+                <th className="text-left p-2.5">Fecha</th>
+                <th className="text-left p-2.5">Número</th>
+                <th className="text-left p-2.5">Descripción</th>
+                <th className="text-right p-2.5">Debe</th>
+                <th className="text-right p-2.5">Haber</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="text-center py-6 text-muted-foreground">
+                    {loadingEntries ? 'Cargando asientos...' : 'Aún no hay asientos registrados. Haz clic en "Nuevo Asiento".'}
+                  </td>
+                </tr>
+              ) : (
+                entries.map((e) => (
+                  <tr key={e.id} className="border-b last:border-0">
+                    <td className="p-2.5 whitespace-nowrap">{e.date}</td>
+                    <td className="p-2.5 font-mono text-xs"><Badge variant="outline">{e.number}</Badge></td>
+                    <td className="p-2.5">{e.description || '—'}</td>
+                    <td className="p-2.5 text-right">S/ {Number(e.total_debit || 0).toFixed(2)}</td>
+                    <td className="p-2.5 text-right font-semibold">S/ {Number(e.total_credit || 0).toFixed(2)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       {/* Configuración de SUNAT */}

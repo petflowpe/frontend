@@ -185,12 +185,12 @@ export function BranchesConfigModal({ open, onOpenChange, companyId }: BranchesC
             </div>
             <div className="min-w-0 space-y-2">
               <DialogTitle className="text-left text-xl font-bold tracking-tight text-foreground">
-                Configuración de sedes
+                Configuración de unidades vehiculares
               </DialogTitle>
               <DialogDescription className="text-left text-sm leading-relaxed text-violet-300/80 dark:text-violet-200/70">
-                Las sedes <strong className="font-semibold text-foreground/90">no se eliminan</strong>: puede deshabilitarlas
+                Las unidades vehiculares <strong className="font-semibold text-foreground/90">no se eliminan</strong>: puede deshabilitarlas
                 para que no aparezcan en nuevas asignaciones. Los datos históricos y usuarios ya asignados conservan el
-                nombre. Puede añadir sedes nuevas o renombrar las existentes.
+                nombre. Puede añadir unidades nuevas o renombrar las existentes.
               </DialogDescription>
             </div>
           </div>
@@ -198,7 +198,7 @@ export function BranchesConfigModal({ open, onOpenChange, companyId }: BranchesC
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <Label className="text-sm font-medium text-foreground">Lista de sedes</Label>
+            <Label className="text-sm font-medium text-foreground">Lista de unidades vehiculares</Label>
             <Button
               type="button"
               variant="outline"
@@ -208,7 +208,7 @@ export function BranchesConfigModal({ open, onOpenChange, companyId }: BranchesC
               disabled={loading || !companyId}
             >
               <Plus className="mr-1.5 size-4" />
-              Añadir sede
+              Añadir unidad vehicular
             </Button>
           </div>
 
@@ -229,8 +229,8 @@ export function BranchesConfigModal({ open, onOpenChange, companyId }: BranchesC
                     className="h-11 flex-1 rounded-xl border-border/60 bg-background/80 text-foreground"
                     value={row.nombre}
                     onChange={(e) => updateRow(row.clientKey, { nombre: e.target.value })}
-                    placeholder="Ej. Sede Norte"
-                    aria-label="Nombre de sede"
+                    placeholder="Ej. PETMOVIL 1"
+                    aria-label="Nombre de unidad vehicular"
                     disabled={saving}
                   />
                   <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">

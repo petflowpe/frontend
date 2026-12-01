@@ -4,9 +4,10 @@
  */
 
 function normalizeApiBaseUrl(raw: string | undefined): string {
+  // Dev usa 8001: el 8000 suele estar ocupado por otro sistema local
   const fallback = import.meta.env.PROD
     ? 'https://api.petflow.com/api'
-    : 'http://127.0.0.1:8000/api';
+    : 'http://127.0.0.1:8001/api';
   const value = (raw || fallback).trim();
   if (!value) return fallback;
   // Si no tiene protocolo, el navegador lo trata como ruta relativa (p. ej. en Vercel)

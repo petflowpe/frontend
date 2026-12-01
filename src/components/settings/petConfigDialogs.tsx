@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Edit, Trash2, Dog, Cat } from 'lucide-react';
+import { PET_CAT_BREEDS, PET_DOG_BREEDS } from '../../config/defaults';
 import { toast } from 'sonner';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -172,7 +173,37 @@ export function BreedConfigDialog({
     return init;
   });
   const [newBreed, setNewBreed] = useState('');
+  const [breedSearch, setBreedSearch] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const handleLoadFullCatalog = () => {
+    const defaultsForSpecies =
+      activeTab === 'Perro'
+        ? PET_DOG_BREEDS
+        : activeTab === 'Gato'
+          ? PET_CAT_BREEDS
+          : [];
+    if (defaultsForSpecies.length === 0) {
+      toast.info('No hay catálogo predefinido para esta especie');
+      return;
+    }
+    const existingLower = new Set(currentBreeds.map((b) => b.trim().toLowerCase()));
+    const merged = [...currentBreeds];
+    let added = 0;
+    for (const breed of defaultsForSpecies) {
+      if (!existingLower.has(breed.trim().toLowerCase())) {
+        merged.push(breed);
+        existingLower.add(breed.trim().toLowerCase());
+        added++;
+      }
+    }
+    setCurrentBreeds(merged);
+    if (added > 0) {
+      toast.success(`Se agregaron ${added} razas de ${activeTab}. Haz clic en Guardar Configuración.`);
+    } else {
+      toast.info(`Ya tienes todas las razas del catálogo de ${activeTab}.`);
+    }
+  };
 
   useEffect(() => {
     const next: Record<string, string[]> = {};
@@ -242,23 +273,45 @@ export function BreedConfigDialog({
         </TabsList>
 
         <TabsContent value={activeTab} className="space-y-4 mt-4">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Input
               value={newBreed}
               onChange={(e) => setNewBreed(e.target.value)}
               placeholder={`Nueva raza de ${activeTab}...`}
               onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), handleAdd())}
+              className="flex-1 min-w-[200px]"
             />
             <Button type="button" onClick={handleAdd}>
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 mr-1" />
+              Agregar
             </Button>
+            {(activeTab === 'Perro' || activeTab === 'Gato') && (
+              <Button type="button" variant="outline" onClick={handleLoadFullCatalog}>
+                Cargar catálogo completo ({activeTab === 'Perro' ? PET_DOG_BREEDS.length : PET_CAT_BREEDS.length})
+              </Button>
+            )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto">
-            {currentBreeds.map((breed, index) => (
+          <div className="flex items-center justify-between gap-2">
+            <Input
+              value={breedSearch}
+              onChange={(e) => setBreedSearch(e.target.value)}
+              placeholder={`Filtrar entre ${currentBreeds.length} razas de ${activeTab}...`}
+              className="h-9 text-sm"
+            />
+            <span className="text-xs text-muted-foreground whitespace-nowrap">
+              {currentBreeds.length} razas
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+            {currentBreeds
+              .map((breed, index) => ({ breed, index }))
+              .filter(({ breed }) => !breedSearch.trim() || breed.toLowerCase().includes(breedSearch.trim().toLowerCase()))
+              .map(({ breed, index }) => (
               <div key={index} className="flex items-center justify-between p-2 bg-muted rounded">
-                <span className="text-sm">{breed}</span>
-                <Button size="sm" variant="ghost" onClick={() => handleDelete(index)} className="h-6 w-6 p-0 text-red-600">
+                <span className="text-sm truncate pr-2">{breed}</span>
+                <Button size="sm" variant="ghost" onClick={() => handleDelete(index)} className="h-6 w-6 p-0 text-red-600 shrink-0">
                   <Trash2 className="h-3 w-3" />
                 </Button>
               </div>

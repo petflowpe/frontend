@@ -171,7 +171,7 @@ export function useVehicles(companyId?: number | null) {
       console.error('Error cargando vehículos', e);
       const isNetworkError = e?.name === 'TypeError' && e?.message === 'Failed to fetch';
       const msg = isNetworkError
-        ? 'No se pudo conectar al servidor. ¿Está el backend en ejecución? (http://localhost:8000)'
+        ? 'No se pudo conectar al servidor. ¿Está el backend en ejecución? (http://127.0.0.1:8001)'
         : (e?.message || 'Error cargando vehículos');
       toast.error(msg);
       setVehicles([]);

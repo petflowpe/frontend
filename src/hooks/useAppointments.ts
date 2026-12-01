@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { apiClient } from '../utils/api/client';
+import { notifyDataChanged, subscribeDataChanged } from '../services/eventBus';
 import {
   normalizeStatusFromBackend,
   normalizeStatusToBackend,
@@ -390,13 +391,17 @@ export const useAppointments = () => {
       ...(cancellationReason ? { cancellation_reason: cancellationReason } : {}),
     });
     const backendAppointment = (response as { data?: any }).data ?? response;
-    return applyBackendAppointmentToState(backendAppointment, id);
+    const updated = applyBackendAppointmentToState(backendAppointment, id);
+    notifyDataChanged('appointments', { action: 'status-changed', id, status });
+    return updated;
   };
 
   const confirmAppointment = async (id: string) => {
     const response = await apiClient.post<{ data: any }>(`/appointments/${id}/confirm`, {});
     const backendAppointment = (response as { data?: any }).data ?? response;
-    return applyBackendAppointmentToState(backendAppointment, id);
+    const updated = applyBackendAppointmentToState(backendAppointment, id);
+    notifyDataChanged('appointments', { action: 'confirmed', id });
+    return updated;
   };
 
   const sendAppointmentReminder = async (id: string) => {
@@ -474,6 +479,7 @@ export const useAppointments = () => {
     try {
       await apiClient.delete(`/appointments/${id}`);
       setAppointments(prev => prev.filter(a => a.id !== id));
+      notifyDataChanged('appointments', { action: 'deleted', id });
       toast.success('Cita eliminada correctamente');
     } catch (e: any) {
       toast.error('Error al eliminar la cita', {
@@ -496,6 +502,12 @@ export const useAppointments = () => {
       })
       .slice(0, limit);
   };
+
+  useEffect(() => {
+    return subscribeDataChanged(['payments', 'invoices'], () => {
+      void loadAppointments();
+    });
+  }, [loadAppointments]);
 
   return {
     appointments,

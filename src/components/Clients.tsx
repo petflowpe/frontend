@@ -10,6 +10,8 @@ import { Textarea } from './ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { PetProfile } from './PetProfile';
+import { EntityTagsBar } from './tags/EntityTagsBar';
+import { EntityConsentsSection } from './consents/EntityConsentsSection';
 import { PET_DOG_BREEDS, PET_CAT_BREEDS, PET_TEMPERAMENTS, PET_BEHAVIORS } from '../config/defaults';
 import { AddressGeocoder } from './admin/AddressGeocoder';
 import { autoAssignClientToRoutes, determineClientZone } from '../lib/routeAutoAssignment';
@@ -852,6 +854,20 @@ export function Clients({ onNavigate, currentUser: authUser }: { onNavigate?: (t
                         <MapPin className="h-3.5 w-3.5" />
                         <span>{selectedClient.district || '—'}</span>
                       </div>
+                    </div>
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                      <EntityTagsBar
+                        entityType="client"
+                        entityId={selectedClient.id}
+                        entityName={selectedClient.fullName}
+                        companyId={selectedClient.companyId}
+                      />
+                      <EntityConsentsSection
+                        clientId={selectedClient.id}
+                        clientName={selectedClient.fullName}
+                        clientPhone={selectedClient.phone}
+                        companyId={selectedClient.companyId}
+                      />
                     </div>
                   </div>
                 </div>

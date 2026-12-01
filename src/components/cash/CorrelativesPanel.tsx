@@ -66,7 +66,7 @@ export function CorrelativesPanel({ branchId }: CorrelativesPanelProps) {
       <CardHeader className="flex flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2 text-lg">
           <FileKey className="w-5 h-5 text-purple-600" />
-          Correlativos por sucursal
+          Correlativos por unidad vehicular
         </CardTitle>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={load} disabled={loading}>

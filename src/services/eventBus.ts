@@ -7,7 +7,7 @@ type EventHandler = (...args: any[]) => void | Promise<void>;
 
 class EventBus {
   private events: Map<string, EventHandler[]> = new Map();
-  private debugMode: boolean = process.env.NODE_ENV === 'development';
+  private debugMode: boolean = Boolean(import.meta.env?.DEV);
 
   /**
    * Suscribirse a un evento
@@ -74,7 +74,7 @@ class EventBus {
    */
   emitSync(event: string, ...args: any[]): void {
     const handlers = this.events.get(event);
-    
+
     if (this.debugMode) {
       console.log(`📡 EventBus: Emitting sync "${event}"`, args);
     }
@@ -236,5 +236,54 @@ export const useEventBus = () => {
     emitSync: eventBus.emitSync.bind(eventBus),
   };
 };
+
+export type DataDomain =
+  | 'appointments'
+  | 'clients'
+  | 'pets'
+  | 'invoices'
+  | 'payments'
+  | 'cash'
+  | 'inventory'
+  | 'purchases'
+  | 'vehicles'
+  | 'routes'
+  | 'notifications'
+  | 'auth'
+  | 'all';
+
+const DATA_CHANGED_EVENT = 'smartpet:data-changed';
+
+/**
+ * Notifica a todos los módulos montados (y a EventBus) que un dominio cambió en BD.
+ */
+export function notifyDataChanged(domain: DataDomain, detail?: Record<string, unknown>): void {
+  const payload = { domain, detail, timestamp: Date.now() };
+  eventBus.emitSync(DATA_CHANGED_EVENT, payload);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT, { detail: payload }));
+  }
+}
+
+/**
+ * Suscribe un hook/componente a cambios de uno o varios dominios de datos.
+ */
+export function subscribeDataChanged(
+  domains: DataDomain[],
+  callback: (payload: { domain: DataDomain; detail?: Record<string, unknown>; timestamp: number }) => void
+): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const set = new Set<DataDomain>(domains);
+  const handler = (ev: Event) => {
+    const custom = ev as CustomEvent<{ domain: DataDomain; detail?: Record<string, unknown>; timestamp: number }>;
+    const payload = custom.detail;
+    if (!payload) return;
+    if (payload.domain === 'all' || set.has('all') || set.has(payload.domain)) {
+      callback(payload);
+    }
+  };
+  window.addEventListener(DATA_CHANGED_EVENT, handler);
+  return () => window.removeEventListener(DATA_CHANGED_EVENT, handler);
+}
 
 export default eventBus;

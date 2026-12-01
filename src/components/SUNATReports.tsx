@@ -33,15 +33,13 @@ export function SUNATReports() {
   // Calcular IGV del período (ventas desde comprobantes SUNAT + compras desde órdenes de compra)
   const calculateIGV = () => {
     setCalculating(true);
-
-    setTimeout(() => {
+    try {
       const [year, month] = selectedPeriod.split('-');
 
       // Filtrar registros del período (ventas)
       const periodRecords = records.filter(record => {
-        const recordDate = new Date(record.fecha_emision);
-        return recordDate.getFullYear().toString() === year &&
-          (recordDate.getMonth() + 1).toString().padStart(2, '0') === month;
+        const raw = String(record.fecha_emision || '').substring(0, 7);
+        return raw === selectedPeriod;
       });
 
       // Calcular ventas
@@ -54,13 +52,13 @@ export function SUNATReports() {
       const totalVentas = ventas.reduce((sum, v) => sum + (parseFloat(v.mto_imp_venta) || 0), 0);
 
       // Compras reales: órdenes de compra del período (completadas/entregadas con total)
-      const comprasPeriodo = purchases.filter(p => {
-        const d = p.order_date || p.date || '';
+      const comprasPeriodo = purchases.filter((p: any) => {
+        const d = String(p.order_date || p.date || '').substring(0, 7);
         if (!d) return false;
-        const [y, m] = d.substring(0, 7).split('-');
-        return y === year && m === month && (p.status === 'delivered' || p.status === 'in_transit');
+        const [y, m] = d.split('-');
+        return y === year && m === month && (p.status === 'delivered' || p.status === 'in_transit' || p.status === 'received');
       });
-      const totalCompras = comprasPeriodo.reduce((sum, p) => sum + (Number(p.total) || 0), 0);
+      const totalCompras = comprasPeriodo.reduce((sum: number, p: any) => sum + (Number(p.total) || 0), 0);
       const totalComprasGravadas = totalCompras / 1.18;
       const totalIGVCompras = totalCompras - totalComprasGravadas;
 
@@ -87,9 +85,10 @@ export function SUNATReports() {
         }
       });
 
+      toast.success('Cálculo de IGV actualizado');
+    } finally {
       setCalculating(false);
-      toast.success('✓ Cálculo completado');
-    }, 1000);
+    }
   };
 
   const generatePDT621 = () => {
@@ -97,7 +96,25 @@ export function SUNATReports() {
       toast.error('Primero debe calcular el IGV del período');
       return;
     }
-    toast.success('Generando PDT 621...');
+    const rows = [
+      ['Casilla', 'Concepto', 'Monto_PEN'],
+      ['100', 'Ventas Netas Gravadas (Base Imponible)', igvData.ventas.baseImponible.toFixed(2)],
+      ['101', 'IGV Ventas (18%)', igvData.ventas.igv.toFixed(2)],
+      ['107', 'Compras Netas Gravadas (Base Imponible)', igvData.compras.baseImponible.toFixed(2)],
+      ['108', 'IGV Compras (Crédito Fiscal)', igvData.compras.igv.toFixed(2)],
+      ['140', 'Impuesto Resultante / IGV por Pagar', igvData.resumen.igvPorPagar.toFixed(2)],
+      ['145', 'Saldo a Favor del Período', igvData.resumen.saldoFavor.toFixed(2)],
+      ['301', 'Ingresos Netos del Mes (Base Pago a Cuenta IR)', igvData.ventas.baseImponible.toFixed(2)],
+    ];
+    const csv = '\uFEFF' + rows.map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PDT621-${igvData.periodo}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Resumen PDT 621 (${igvData.periodo}) descargado`);
   };
 
   const renderDeclaracionMensual = () => {
@@ -133,79 +150,79 @@ export function SUNATReports() {
 
           {igvData && (
             <div className="space-y-4">
-              <div className="border rounded-lg p-4 bg-green-50 border-green-200">
+              <div className="border rounded-lg p-4 bg-green-50 dark:bg-green-950/30 border-green-200 dark:border-green-800">
                 <div className="flex items-center gap-2 mb-3">
-                  <TrendingUp className="w-5 h-5 text-green-600" />
-                  <h4 className="font-semibold text-green-900">Ventas del Período</h4>
+                  <TrendingUp className="w-5 h-5 text-green-600 dark:text-green-400" />
+                  <h4 className="font-semibold text-green-900 dark:text-green-200">Ventas del Período</h4>
                 </div>
-                <div className="grid grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <p className="text-xs text-green-700">Base Imponible</p>
-                    <p className="text-xl font-bold text-green-900">S/ {igvData.ventas.baseImponible.toFixed(2)}</p>
+                    <p className="text-xs text-green-700 dark:text-green-300">Base Imponible</p>
+                    <p className="text-xl font-bold text-green-900 dark:text-green-100">S/ {igvData.ventas.baseImponible.toFixed(2)}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-green-700">IGV Ventas</p>
-                    <p className="text-xl font-bold text-green-900">S/ {igvData.ventas.igv.toFixed(2)}</p>
+                    <p className="text-xs text-green-700 dark:text-green-300">IGV Ventas</p>
+                    <p className="text-xl font-bold text-green-900 dark:text-green-100">S/ {igvData.ventas.igv.toFixed(2)}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-green-700">Total Ventas</p>
-                    <p className="text-xl font-bold text-green-900">S/ {igvData.ventas.total.toFixed(2)}</p>
+                    <p className="text-xs text-green-700 dark:text-green-300">Total Ventas</p>
+                    <p className="text-xl font-bold text-green-900 dark:text-green-100">S/ {igvData.ventas.total.toFixed(2)}</p>
                   </div>
                 </div>
-                <p className="text-xs text-green-700 mt-2">{igvData.ventas.cantidad} comprobantes emitidos</p>
+                <p className="text-xs text-green-700 dark:text-green-300 mt-2">{igvData.ventas.cantidad} comprobantes emitidos</p>
               </div>
 
-              <div className="border rounded-lg p-4 bg-blue-50 border-blue-200">
+              <div className="border rounded-lg p-4 bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800">
                 <div className="flex items-center gap-2 mb-3">
-                  <TrendingDown className="w-5 h-5 text-blue-600" />
-                  <h4 className="font-semibold text-blue-900">Compras del Período</h4>
+                  <TrendingDown className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                  <h4 className="font-semibold text-blue-900 dark:text-blue-200">Compras del Período</h4>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <p className="text-xs text-blue-700">Base Imponible</p>
-                    <p className="text-xl font-bold text-blue-900">S/ {igvData.compras.baseImponible.toFixed(2)}</p>
+                    <p className="text-xs text-blue-700 dark:text-blue-300">Base Imponible</p>
+                    <p className="text-xl font-bold text-blue-900 dark:text-blue-100">S/ {igvData.compras.baseImponible.toFixed(2)}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-blue-700">IGV Compras</p>
-                    <p className="text-xl font-bold text-blue-900">S/ {igvData.compras.igv.toFixed(2)}</p>
+                    <p className="text-xs text-blue-700 dark:text-blue-300">IGV Compras</p>
+                    <p className="text-xl font-bold text-blue-900 dark:text-blue-100">S/ {igvData.compras.igv.toFixed(2)}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="border-2 rounded-lg p-6 bg-gradient-to-r from-purple-50 to-pink-50 border-purple-200">
-                <h4 className="font-bold text-lg text-purple-900 mb-4">Resumen de Declaración</h4>
-                <div className="grid grid-cols-2 gap-6">
+              <div className="border-2 rounded-lg p-6 bg-gradient-to-r from-purple-50 to-pink-50 dark:from-purple-950/30 dark:to-pink-950/30 border-purple-200 dark:border-purple-800">
+                <h4 className="font-bold text-lg text-purple-900 dark:text-purple-200 mb-4">Resumen de Declaración</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-3">
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-purple-700">IGV Ventas:</span>
-                      <span className="font-semibold text-purple-900">S/ {igvData.resumen.igvVentas.toFixed(2)}</span>
+                      <span className="text-sm text-purple-700 dark:text-purple-300">IGV Ventas:</span>
+                      <span className="font-semibold text-purple-900 dark:text-purple-100">S/ {igvData.resumen.igvVentas.toFixed(2)}</span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-purple-700">IGV Compras:</span>
-                      <span className="font-semibold text-purple-900">-S/ {igvData.resumen.igvCompras.toFixed(2)}</span>
+                      <span className="text-sm text-purple-700 dark:text-purple-300">IGV Compras:</span>
+                      <span className="font-semibold text-purple-900 dark:text-purple-100">-S/ {igvData.resumen.igvCompras.toFixed(2)}</span>
                     </div>
                     <div className="border-t pt-3 flex justify-between items-center">
-                      <span className="font-semibold text-purple-900">Saldo:</span>
-                      <span className="font-bold text-lg text-purple-900">S/ {(igvData.resumen.igvVentas - igvData.resumen.igvCompras).toFixed(2)}</span>
+                      <span className="font-semibold text-purple-900 dark:text-purple-200">Saldo:</span>
+                      <span className="font-bold text-lg text-purple-900 dark:text-purple-100">S/ {(igvData.resumen.igvVentas - igvData.resumen.igvCompras).toFixed(2)}</span>
                     </div>
                   </div>
 
                   <div className="space-y-3">
                     {igvData.resumen.igvPorPagar > 0 ? (
-                      <div className="bg-red-50 border-2 border-red-200 rounded-lg p-4">
+                      <div className="bg-red-50 dark:bg-red-950/40 border-2 border-red-200 dark:border-red-800 rounded-lg p-4">
                         <div className="flex items-center gap-2 mb-2">
-                          <AlertCircle className="w-5 h-5 text-red-600" />
-                          <span className="font-semibold text-red-900">IGV por Pagar</span>
+                          <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
+                          <span className="font-semibold text-red-900 dark:text-red-200">IGV por Pagar</span>
                         </div>
-                        <p className="text-2xl font-bold text-red-600">S/ {igvData.resumen.igvPorPagar.toFixed(2)}</p>
+                        <p className="text-2xl font-bold text-red-600 dark:text-red-400">S/ {igvData.resumen.igvPorPagar.toFixed(2)}</p>
                       </div>
                     ) : (
-                      <div className="bg-green-50 border-2 border-green-200 rounded-lg p-4">
+                      <div className="bg-green-50 dark:bg-green-950/40 border-2 border-green-200 dark:border-green-800 rounded-lg p-4">
                         <div className="flex items-center gap-2 mb-2">
-                          <CheckCircle className="w-5 h-5 text-green-600" />
-                          <span className="font-semibold text-green-900">Saldo a Favor</span>
+                          <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />
+                          <span className="font-semibold text-green-900 dark:text-green-200">Saldo a Favor</span>
                         </div>
-                        <p className="text-2xl font-bold text-green-600">S/ {igvData.resumen.saldoFavor.toFixed(2)}</p>
+                        <p className="text-2xl font-bold text-green-600 dark:text-green-400">S/ {igvData.resumen.saldoFavor.toFixed(2)}</p>
                       </div>
                     )}
                   </div>

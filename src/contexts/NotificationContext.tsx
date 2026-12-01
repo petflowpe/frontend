@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { Notification } from '../utils/systemNotificationsData';
 import { apiClient } from '../utils/api/client';
 import { API } from '../utils/api/endpoints';
+import { subscribeDataChanged } from '../services/eventBus';
 
 interface NotificationContextType {
   notifications: Notification[];
@@ -58,6 +59,32 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     fetchNotifications();
+
+    const unsub = subscribeDataChanged(
+      ['notifications', 'appointments', 'payments', 'invoices', 'inventory', 'auth'],
+      () => {
+        void fetchNotifications();
+      }
+    );
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchNotifications();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    const interval = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && localStorage.getItem('auth_token')) {
+        void fetchNotifications();
+      }
+    }, 45_000);
+
+    return () => {
+      unsub();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+    };
   }, [fetchNotifications]);
 
   const unreadCount = notifications.filter(n => !n.read).length;

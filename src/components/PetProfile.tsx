@@ -49,6 +49,8 @@ import { formatDate, calculatePetAge } from '../utils/helpers';
 import { toast } from 'sonner';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select';
 import { apiClient } from '../utils/api/client';
+import { EntityTagsBar } from './tags/EntityTagsBar';
+import { EntityConsentsSection } from './consents/EntityConsentsSection';
 import { extractPetTimeline } from '../utils/api/config';
 import { setPendingAction } from '../utils/navigationBridge';
 
@@ -115,7 +117,7 @@ export function PetProfile({ petId, onClose, onNavigate, initialTab, openNewAtte
     const owner = petData?.client || petData?.owners?.[0] || {};
     const photoPath = petData?.photo || petData?.photos?.[0]?.url || petData?.photos?.[0]?.path;
     const photo = photoPath
-      ? (String(photoPath).startsWith('http') ? photoPath : `${import.meta.env.VITE_API_URL?.replace(/\/api$/, '') || 'http://127.0.0.1:8000'}/storage/${String(photoPath).replace(/^\/+/, '')}`)
+      ? (String(photoPath).startsWith('http') ? photoPath : `${import.meta.env.VITE_API_URL?.replace(/\/api$/, '') || 'http://127.0.0.1:8001'}/storage/${String(photoPath).replace(/^\/+/, '')}`)
       : 'https://via.placeholder.com/150/e2e8f0/64748b?text=PET';
     return {
       id: petData?.id ?? petId,
@@ -402,6 +404,22 @@ export function PetProfile({ petId, onClose, onNavigate, initialTab, openNewAtte
             
               {/* General Info Blocks (Moved from Tab) */}
               <div className="w-full mt-6 space-y-3 text-left">
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-sm">
+                  <EntityTagsBar
+                    entityType="pet"
+                    entityId={pet.id}
+                    entityName={pet.name}
+                    companyId={pet.companyId}
+                  />
+                </div>
+
+                <EntityConsentsSection
+                  clientId={pet.ownerId || (pet as any).client_id}
+                  petId={pet.id}
+                  petName={pet.name}
+                  companyId={pet.companyId}
+                />
+
                 <div className="space-y-1">
                   <span className="text-xs font-semibold text-muted-foreground ml-1">Notas</span>
                   <div className="bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-800 rounded-lg p-3 text-sm text-yellow-900 dark:text-yellow-100 shadow-sm">
@@ -488,6 +506,18 @@ export function PetProfile({ petId, onClose, onNavigate, initialTab, openNewAtte
                               <Badge className="bg-green-900/30 text-green-400 border border-green-900/50 h-5 text-[10px] px-2 font-normal rounded-md">Activo</Badge>
                            </div>
                            <p className="text-xs text-slate-500 font-medium">Registro cliente: {pet.owner.registrationDate ? formatDate(pet.owner.registrationDate) : '—'}</p>
+                           {pet.clientId && (
+                             <div className="mt-2">
+                               <EntityTagsBar
+                                 entityType="client"
+                                 entityId={pet.clientId}
+                                 entityName={pet.owner.name}
+                                 companyId={pet.companyId}
+                                 compact
+                                 showTitle={false}
+                               />
+                             </div>
+                           )}
                         </div>
 
                         {/* Data Grid */}

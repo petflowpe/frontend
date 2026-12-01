@@ -50,7 +50,7 @@ export function CompanyOnboardingWizard({ open, onOpenChange, onCompleted }: Pro
   const [company, setCompany] = useState({ ...emptyCompany });
   const [branch, setBranch] = useState({
     codigo: '001',
-    nombre: 'Sucursal Principal',
+    nombre: 'PETMOVIL 1',
     direccion: '',
   });
   const [admin, setAdmin] = useState({
@@ -65,7 +65,7 @@ export function CompanyOnboardingWizard({ open, onOpenChange, onCompleted }: Pro
       case 1:
         return 'Datos de la empresa';
       case 2:
-        return 'Sucursal principal';
+        return 'Unidad vehicular principal';
       case 3:
         return 'Administrador';
       default:
@@ -100,7 +100,7 @@ export function CompanyOnboardingWizard({ open, onOpenChange, onCompleted }: Pro
     }
     if (step === 2) {
       if (!branch.nombre.trim() || !branch.codigo.trim()) {
-        toast.error('Completa nombre y código de sucursal');
+        toast.error('Completa nombre y código de la unidad vehicular');
         return false;
       }
       return true;
@@ -162,7 +162,7 @@ export function CompanyOnboardingWizard({ open, onOpenChange, onCompleted }: Pro
         }
       );
       const data = (res as any)?.data ?? res;
-      toast.success('Empresa creada con sucursal y administrador');
+      toast.success('Empresa creada con unidad vehicular y administrador');
       onCompleted(data as OnboardingResult);
       close(false);
     } catch (e: any) {
@@ -181,7 +181,7 @@ export function CompanyOnboardingWizard({ open, onOpenChange, onCompleted }: Pro
             Alta de empresa (SaaS)
           </DialogTitle>
           <DialogDescription>
-            Paso {step} de 4 — {stepTitle}. Se crea empresa + sede + admin en una sola operación.
+            Paso {step} de 4 — {stepTitle}. Se crea empresa + unidad vehicular + admin en una sola operación.
           </DialogDescription>
         </DialogHeader>
 
@@ -238,15 +238,15 @@ export function CompanyOnboardingWizard({ open, onOpenChange, onCompleted }: Pro
               Series por defecto: F001 / B001 (editables después)
             </div>
             <div>
-              <Label>Código sede *</Label>
+              <Label>Código unidad vehicular *</Label>
               <Input value={branch.codigo} onChange={(e) => setBranch({ ...branch, codigo: e.target.value })} />
             </div>
             <div>
-              <Label>Nombre sede *</Label>
+              <Label>Nombre unidad vehicular *</Label>
               <Input value={branch.nombre} onChange={(e) => setBranch({ ...branch, nombre: e.target.value })} />
             </div>
             <div>
-              <Label>Dirección sede</Label>
+              <Label>Dirección / base de operación</Label>
               <Input
                 value={branch.direccion}
                 placeholder={company.direccion || 'Usa la dirección de la empresa'}
@@ -288,7 +288,7 @@ export function CompanyOnboardingWizard({ open, onOpenChange, onCompleted }: Pro
               Resumen
             </div>
             <p><span className="text-muted-foreground">Empresa:</span> {company.razon_social} ({company.ruc})</p>
-            <p><span className="text-muted-foreground">Sede:</span> {branch.nombre} · {branch.codigo}</p>
+            <p><span className="text-muted-foreground">Unidad vehicular:</span> {branch.nombre} · {branch.codigo}</p>
             <p><span className="text-muted-foreground">Admin:</span> {admin.name} &lt;{admin.email}&gt;</p>
             <p className="text-xs text-muted-foreground">
               SUNAT queda en modo DEMO/beta. Podrás configurar certificado y SOL después.
