@@ -265,17 +265,12 @@ function ProductsModule({ companyId, initialTab }: ProductsModuleShellProps) {
   );
 
   return (
-    <div className="animate-fade-in space-y-6 p-6">
-      <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
-        <div>
-          <h1 className="bg-gradient-to-r from-emerald-600 to-teal-600 bg-clip-text text-3xl font-bold text-transparent">
-            Productos e inventario
-          </h1>
-          <p className="text-muted-foreground">
-            Catálogo, ficha completa, stock y alertas en un solo módulo
-            {(loading || catalogLoading || suppliersLoading) && ' · sincronizando...'}
-          </p>
-        </div>
+    <div className="vf-page animate-fade-in">
+      <div className="flex flex-col justify-between gap-3 md:flex-row md:items-start">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Catálogo, ficha completa, stock y alertas en un solo módulo
+          {(loading || catalogLoading || suppliersLoading) && ' · sincronizando...'}
+        </p>
         <Button variant="outline" onClick={() => void handleRefreshAll()}>
           <RefreshCw className="mr-2 h-4 w-4" />
           Actualizar

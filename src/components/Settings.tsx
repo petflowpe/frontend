@@ -12,7 +12,9 @@ import {
   Plug,
   Plus,
   Trash2,
+  Palette,
 } from 'lucide-react';
+import { AppearanceSettings } from './settings/AppearanceSettings';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -37,7 +39,8 @@ export type SettingsSectionId =
   | 'templates'
   | 'automation'
   | 'googlemaps'
-  | 'integrations';
+  | 'integrations'
+  | 'appearance';
 
 interface SettingsProps {
   currentUser?: { companyId?: number; id?: string; role?: string } | null;
@@ -149,6 +152,17 @@ const NAV_GROUPS: {
       },
     ],
   },
+  {
+    group: 'Experiencia',
+    items: [
+      {
+        id: 'appearance',
+        label: 'Apariencia',
+        desc: 'Tema, paleta, densidad y efectos',
+        icon: Palette,
+      },
+    ],
+  },
 ];
 
 export function Settings({ currentUser, initialSection = 'operations' }: SettingsProps) {
@@ -242,17 +256,11 @@ export function Settings({ currentUser, initialSection = 'operations' }: Setting
   const companyId = currentUser?.companyId ?? 1;
 
   return (
-    <div className="p-4 md:p-6 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2.5">
-            <SettingsIcon className="h-7 w-7 text-blue-600" />
-            Configuración
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Operación diaria, etiquetas, portal de clientes, integraciones y preferencias de tu cuenta.
-          </p>
-        </div>
+    <div className="vf-page animate-fade-in max-w-7xl mx-auto">
+      <div className="border-b border-border pb-4">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Operación diaria, etiquetas, portal, integraciones y preferencias de cuenta
+        </p>
       </div>
 
       <div
@@ -305,6 +313,8 @@ export function Settings({ currentUser, initialSection = 'operations' }: Setting
 
         {/* Panel de contenido */}
         <div style={{ flex: '1 1 560px', minWidth: 0, width: '100%' }}>
+          {activeSection === 'appearance' && <AppearanceSettings />}
+
           {activeSection === 'operations' && (
             <OperationsSettings companyId={currentUser?.companyId ?? null} />
           )}

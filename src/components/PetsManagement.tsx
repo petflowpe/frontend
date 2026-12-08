@@ -972,26 +972,12 @@ export function PetsManagement({
   }
 
   return (
-    <div className="p-3 sm:p-4 md:p-5 lg:p-6 space-y-0 min-w-0">
-      {/* 1. Encabezado de página: título y subtítulo siempre arriba (jerarquía clara) */}
-      <header className="pb-4 sm:pb-5 md:pb-6 border-b border-gray-100 dark:border-gray-800/80">
-        <div className="flex items-start gap-3 sm:gap-4">
-          <div className="flex h-10 w-10 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 ring-1 ring-purple-200/50 dark:ring-purple-800/50">
-            <PawPrint className="h-5 w-5 sm:h-6 sm:w-6" />
-          </div>
-          <div className="min-w-0 pt-0.5">
-            <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
-              Gestión de Mascotas
-            </h1>
-            <p className="mt-1.5 text-sm sm:text-base text-gray-500 dark:text-gray-400 max-w-2xl">
-              Administra todas las mascotas registradas en el sistema
-            </p>
-          </div>
-        </div>
-      </header>
+    <div className="vf-page animate-fade-in min-w-0">
+      <p className="text-sm text-muted-foreground max-w-2xl">
+        Mascotas registradas, historial y vínculo con tutores
+      </p>
 
-      {/* Filtros compactos */}
-      <Card className="p-3 sm:p-4 mt-4 mb-4 sm:mt-0">
+      <Card className="p-3 sm:p-4 border-border">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative flex-1 min-w-[200px]">

@@ -116,21 +116,18 @@ export function Payments() {
   );
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="vf-page animate-fade-in">
       <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl text-primary">Gestión de Pagos</h1>
-          <p className="text-muted-foreground">
-            Cobros registrados, Mercado Pago y Niubiz
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          Cobros registrados, Mercado Pago y Niubiz
+        </p>
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => fetchPayments()}>
             Actualizar
           </Button>
           <Dialog open={showNewPayment} onOpenChange={setShowNewPayment}>
             <DialogTrigger asChild>
-              <Button>
+              <Button className="vf-gradient-btn">
                 <Plus className="h-4 w-4 mr-2" />
                 Registrar pago
               </Button>

@@ -7,7 +7,35 @@
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>Sistema de software de grooming</title>
+      <title>SmartPet — Cuidado animal premium</title>
+      <link rel="preconnect" href="https://fonts.googleapis.com" />
+      <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+      <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+      <script>
+        (function () {
+          try {
+            var raw = localStorage.getItem('vetflow-appearance');
+            var mode = 'system';
+            var palette = 'violet';
+            var density = 'comfortable';
+            if (raw) {
+              var a = JSON.parse(raw);
+              if (a.mode) mode = a.mode;
+              if (a.palette) palette = a.palette;
+              if (a.density) density = a.density;
+            } else {
+              var t = localStorage.getItem('theme');
+              if (t === 'light' || t === 'dark' || t === 'system') mode = t;
+            }
+            var dark = mode === 'dark' || (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+            var root = document.documentElement;
+            if (dark) root.classList.add('dark');
+            root.setAttribute('data-theme', dark ? 'dark' : 'light');
+            root.setAttribute('data-palette', palette);
+            root.setAttribute('data-density', density);
+          } catch (e) {}
+        })();
+      </script>
     </head>
 
     <body>

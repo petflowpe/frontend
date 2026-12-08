@@ -371,7 +371,7 @@ export function Invoicing({ currentUser }: { currentUser?: any }) {
   const selectedClientData = clients.find(c => c.id.toString() === selectedClient);
 
   return (
-    <div className="p-6 space-y-6 animate-fade-in">
+    <div className="vf-page animate-fade-in">
       <Alert>
         <FileText className="h-4 w-4" />
         <AlertDescription>
@@ -380,28 +380,22 @@ export function Invoicing({ currentUser }: { currentUser?: any }) {
         </AlertDescription>
       </Alert>
 
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-            Comprobantes emitidos
-          </h1>
-          <p className="text-muted-foreground text-lg">
-            Consulta boletas y facturas. Para citas, emita desde Lista de citas o Cierre de caja.
-          </p>
-        </div>
-        <div className="flex space-x-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Consulta boletas y facturas. Para citas, emite desde Lista de citas o Cierre de caja.
+        </p>
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => refreshInvoices()}>
             Actualizar
           </Button>
           <Dialog open={showNewInvoice} onOpenChange={setShowNewInvoice}>
             <DialogTrigger asChild>
-              <Button variant="secondary">
+              <Button className="vf-gradient-btn">
                 <Plus className="h-4 w-4 mr-2" />
                 Venta directa
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-7xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-7xl max-h-[min(90dvh,920px)] overflow-y-auto">
               <DialogHeader>
                 <DialogTitle>Venta directa (sin cita)</DialogTitle>
                 <DialogDescription>

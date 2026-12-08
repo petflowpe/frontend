@@ -210,14 +210,11 @@ export function Reports() {
   };
 
   return (
-    <div className="p-6 space-y-6 animate-fade-in print:p-0">
-      
-      {/* Header (No imprimir en modo impresión estricto si se desea, pero útil como título) */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
-        <div>
-          <h1 className="text-2xl font-bold text-primary">Reportes y Analytics</h1>
-          <p className="text-muted-foreground">Análisis de rendimiento basado en datos reales</p>
-        </div>
+    <div className="vf-page animate-fade-in print:p-0">
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 print:hidden">
+        <p className="text-sm text-muted-foreground max-w-xl">
+          Análisis de rendimiento con datos reales del período
+        </p>
         
         <div className="flex flex-wrap items-center gap-2">
           <Select value={selectedPeriod} onValueChange={handlePeriodChange}>

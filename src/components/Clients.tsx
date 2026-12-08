@@ -587,21 +587,20 @@ export function Clients({ onNavigate, currentUser: authUser }: { onNavigate?: (t
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="vf-page animate-fade-in">
       {!selectedClient ? (
         <>
-          <div className="flex items-center justify-between">
-            <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-2xl text-primary">Gestión de Clientes</h1>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Badge 
                   variant="outline" 
                   className={`${
                     normalizedRole === 'super administrador' || normalizedRole === 'super_admin' || normalizedRole === 'admin'
-                      ? 'bg-red-100 text-red-700 border-red-300 dark:bg-red-950/30 dark:text-red-400'
+                      ? 'bg-destructive/10 text-destructive border-destructive/30'
                       : normalizedRole === 'administrador' || normalizedRole === 'company_admin'
-                      ? 'bg-purple-100 text-purple-700 border-purple-300 dark:bg-purple-950/30 dark:text-purple-400' 
-                      : 'bg-blue-100 text-blue-700 border-blue-300 dark:bg-blue-950/30 dark:text-blue-400'
+                      ? 'bg-primary/10 text-primary border-primary/30' 
+                      : 'bg-info/10 text-info border-info/30'
                   }`}
                   title="Rol del usuario autenticado"
                 >
@@ -609,11 +608,11 @@ export function Clients({ onNavigate, currentUser: authUser }: { onNavigate?: (t
                   {effectiveRole}
                 </Badge>
               </div>
-              <p className="text-muted-foreground">Administra la información de tus clientes y sus mascotas</p>
+              <p className="text-sm text-muted-foreground">Administra clientes, mascotas y documentos asociados</p>
             </div>
             <div className="flex gap-2">
               {isAdminRole && (
-                <Button onClick={() => { setEditingClient(null); setShowNewClient(true); }}>
+                <Button className="vf-gradient-btn" onClick={() => { setEditingClient(null); setShowNewClient(true); }}>
                   <Plus className="h-4 w-4 mr-2" />
                   Nuevo Cliente
                 </Button>

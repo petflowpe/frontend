@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import Footer from '../components/Footer';
+import type { PublicPageId } from '../components/public/PublicSiteShell';
 import { Input } from '../components/ui/input';
 import { 
   Heart, 
@@ -42,10 +43,13 @@ interface Course {
 }
 
 interface CursosPageProps {
-  onNavigate: (page: 'home' | 'adopcion' | 'paseos' | 'cursos') => void;
+  onNavigate: (page: PublicPageId) => void;
+  embedded?: boolean;
+  onBookAppointment?: () => void;
 }
 
-export default function CursosPage({ onNavigate }: CursosPageProps) {
+export default function CursosPage({ onNavigate, embedded, onBookAppointment }: CursosPageProps) {
+  const openBooking = () => onBookAppointment?.();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<'all' | 'Básico' | 'Intermedio' | 'Avanzado' | 'Especialización'>('all');
 
@@ -178,7 +182,7 @@ export default function CursosPage({ onNavigate }: CursosPageProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Navbar */}
+      {!embedded && (
       <nav className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-b border-border shadow-sm">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
@@ -212,7 +216,7 @@ export default function CursosPage({ onNavigate }: CursosPageProps) {
                 <Phone className="w-4 h-4" />
                 +51 (1) 123-4567
               </a>
-              <Button size="sm" className="bg-primary hover:bg-primary/90">
+              <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={openBooking}>
                 <Calendar className="w-4 h-4 mr-2" />
                 Reservar
               </Button>
@@ -230,9 +234,10 @@ export default function CursosPage({ onNavigate }: CursosPageProps) {
           </div>
         </div>
       </nav>
+      )}
 
       {/* Hero Section */}
-      <section className="relative h-[500px] flex items-center justify-center overflow-hidden mt-16">
+      <section className={`relative h-[500px] flex items-center justify-center overflow-hidden ${embedded ? '' : 'mt-16'}`}>
         <div className="absolute inset-0">
           <img 
             src="https://images.unsplash.com/photo-1762783667040-0d38c74c75c3?w=1920&h=1080&fit=crop" 
@@ -426,7 +431,7 @@ export default function CursosPage({ onNavigate }: CursosPageProps) {
 
                     <div className="flex items-center justify-between">
                       <div className="text-2xl font-bold text-primary">{course.price}</div>
-                      <Button size="sm">
+                      <Button size="sm" onClick={openBooking}>
                         Inscribirse
                       </Button>
                     </div>
@@ -555,8 +560,7 @@ export default function CursosPage({ onNavigate }: CursosPageProps) {
         </div>
       </section>
 
-      {/* Footer */}
-      <Footer />
+      {!embedded && <Footer />}
     </div>
   );
 }

@@ -135,11 +135,7 @@
   --gradient-success: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
 }
 
-/* Forzar fondo oscuro en body y raíz cuando tema dark está activo */
-.dark body,
-.dark #root {
-  background-color: #020617 !important;
-}
+/* Fondo dark lo define vetflow-theme.css (night-blue + shine) */
 
 @theme inline {
   --color-background: var(--background);
@@ -195,7 +191,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+    font-family: var(--vf-font-sans, 'Manrope'), system-ui, sans-serif;
   }
 
   /* Scrollbar personalizado */

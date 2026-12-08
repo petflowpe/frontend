@@ -1,54 +1,97 @@
-import { useState, useEffect } from 'react';
-import { BellRing, Moon, Sun, Search, Settings2, UserRound, ChevronDown, ExternalLink, LogOut, Sparkles, Menu, Monitor } from 'lucide-react';
+import { useState } from 'react';
+import {
+  Moon,
+  Sun,
+  Search,
+  Settings2,
+  UserRound,
+  ChevronDown,
+  LogOut,
+  Menu,
+  Monitor,
+  Palette,
+  Rows3,
+} from 'lucide-react';
 import { LanguageSelector } from './LanguageSelector';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
-import { Badge } from './ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import { NotificationCenter } from './NotificationCenter';
 import { UserProfileModal } from './UserProfileModal';
 import { toast } from 'sonner';
-import { getStoredTheme, setTheme, type Theme } from '../utils/theme';
+import { getNavLabel } from '../config/navigation';
+import {
+  useAppearance,
+  PALETTE_OPTIONS,
+  type Density,
+} from '../context/AppearanceContext';
+import type { Theme } from '../utils/theme';
 
 interface HeaderProps {
   activeTab: string;
   setActiveTab?: (tab: string) => void;
   onSearchOpen?: () => void;
-  currentUser?: any; // 🆕 Para mostrar info del usuario
-  onSearchClick?: () => void; // 🆕 Alternativa para búsqueda
-  onLogout?: () => void; // 🚀 NUEVO: Callback para cerrar sesión
-  onMenuClick?: () => void; // 🚀 NUEVO: Callback para abrir menú móvil
+  currentUser?: any;
+  onSearchClick?: () => void;
+  onLogout?: () => void;
+  onMenuClick?: () => void;
   onProfileUpdated?: (profile: { name?: string; email?: string; avatar_url?: string }) => void;
 }
 
-export function Header({ activeTab, setActiveTab, onSearchOpen, currentUser, onSearchClick, onLogout, onMenuClick, onProfileUpdated }: HeaderProps) {
-  const [theme, setThemeState] = useState<Theme>(() => getStoredTheme());
-  const [notifications, setNotifications] = useState(5);
+const PAGE_DESCRIPTIONS: Record<string, string> = {
+  dashboard: 'Indicadores operativos y actividad del día',
+  appointments: 'Programa y gestiona las citas de tus clientes',
+  calendar: 'Agenda visual por móvil y franja horaria',
+  confirmation: 'Confirmaciones y recordatorios',
+  clients: 'Base de clientes y contacto',
+  pets: 'Perfiles e historial clínico',
+  services: 'Catálogo de servicios y precios',
+  products: 'Catálogo, stock y alertas',
+  inventory: 'Catálogo, stock y alertas',
+  purchases: 'Órdenes de compra y proveedores',
+  vehicles: 'Flota, mantenimiento y cobertura',
+  routes: 'Planificación de rutas móviles',
+  invoicing: 'Comprobantes emitidos',
+  payments: 'Cobros y métodos de pago',
+  staff: 'Usuarios, roles y equipo',
+  'cash-register': 'Cierre de caja por unidad',
+  kardex: 'Movimientos de inventario',
+  financial: 'KPIs y gestión financiera',
+  accounting: 'Contabilidad y configuración',
+  exports: 'Informes exportables',
+  reports: 'Reportes de rendimiento',
+  notifications: 'Alertas del sistema',
+  settings: 'Parámetros de la plataforma',
+  companies: 'Empresas y multi-sede',
+  reviews: 'Valoraciones de clientes',
+  analytics: 'Analytics e inteligencia',
+  treasury: 'Tesorería y liquidez',
+  'operations-center': 'Centro de control operativo',
+  'vet-clinic-portal': 'Portal público de reservas',
+};
+
+export function Header({
+  activeTab,
+  setActiveTab,
+  onSearchOpen,
+  currentUser,
+  onLogout,
+  onMenuClick,
+  onProfileUpdated,
+}: HeaderProps) {
+  const { mode, setMode, palette, setPalette, density, setDensity } = useAppearance();
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
 
-  // Sincronizar estado con localStorage (p. ej. otra pestaña o init)
-  useEffect(() => {
-    setThemeState(getStoredTheme());
-  }, []);
+  const title = getNavLabel(activeTab) || 'VetFlow';
+  const description = PAGE_DESCRIPTIONS[activeTab] || 'Plataforma de gestión veterinaria y grooming';
 
-  const handleThemeChange = (newTheme: Theme) => {
-    setTheme(newTheme);
-    setThemeState(newTheme);
-  };
-
-  // Handler para ver detalles de notificación
   const handleViewNotificationDetails = (notification: any) => {
-    if (!notification || typeof notification !== 'object') {
-      return;
-    }
-
+    if (!notification || typeof notification !== 'object') return;
     const type = notification.type ? String(notification.type).toLowerCase().trim() : 'unknown';
-
     if (notification.relatedModule && setActiveTab) {
       setActiveTab(notification.relatedModule);
     }
-
     switch (type) {
       case 'appointment':
         if (setActiveTab && !notification.relatedModule) setActiveTab('appointments');
@@ -63,221 +106,147 @@ export function Header({ activeTab, setActiveTab, onSearchOpen, currentUser, onS
         if (setActiveTab && !notification.relatedModule) setActiveTab('products');
         toast.info('Abriendo productos e inventario', { description: notification.title });
         break;
-      case 'vehicle':
-        if (setActiveTab && !notification.relatedModule) setActiveTab('vehicles');
-        toast.info('Mostrando detalles del vehículo', { description: notification.title });
-        break;
-      case 'client':
-        if (setActiveTab && !notification.relatedModule) setActiveTab('clients');
-        toast.info('Mostrando detalles del cliente', { description: notification.title });
-        break;
-      case 'medical':
-        if (setActiveTab && !notification.relatedModule) setActiveTab('pets');
-        toast.info('Abriendo mascotas para historial clínico', { description: notification.title });
-        break;
-      case 'staff':
-        if (setActiveTab && !notification.relatedModule) setActiveTab('staff');
-        toast.info('Mostrando detalles del personal', { description: notification.title });
-        break;
       default:
-        if (setActiveTab && !notification.relatedModule && (type === 'system' || type === 'audit')) {
-          setActiveTab('notifications');
-        }
         toast.info('Ver detalles', { description: notification.title });
     }
   };
 
-  const getPageTitle = (tab: string) => {
-    switch (tab) {
-      case 'dashboard': return 'Dashboard';
-      case 'appointments': return 'Gestión de Citas';
-      case 'clients': return 'Gestión de Clientes';
-      case 'services': return 'Catálogo de Servicios';
-      case 'products': return 'Productos e inventario';
-      case 'inventory': return 'Productos e inventario';
-      case 'purchases': return 'Compras';
-      case 'medical': return 'Mascotas';
-      case 'vehicles': return 'Gestión de Vehículos';
-      case 'routes': return 'Rutas y Navegación';
-      case 'invoicing': return 'Comprobantes emitidos';
-      case 'payments': return 'Gestión de Pagos';
-      case 'staff': return 'Personal y Equipo';
-      case 'cash-register': return 'Cierre de Caja';
-      case 'kardex': return 'Kardex de Productos';
-      case 'accounting': return 'Gestión Financiera';
-      case 'exports-reports': return 'Informes y Exportaciones';
-      case 'reports': return 'Reportes y Analytics';
-      case 'notifications': return 'Centro de Notificaciones';
-      case 'settings': return 'Configuración del Sistema';
-      case 'companies': return 'Gestión de Empresas';
-      case 'users': return 'Personal y Equipo';
-      case 'reviews': return 'Reviews y Testimonios';
-      case 'appointment-confirmation': return 'Confirmación de Citas';
-      case 'predictive-analytics': return 'Analytics Predictivo';
-      default: return 'SmartPet - Sistema de Gestión';
-    }
-  };
-
-  const getPageDescription = (tab: string) => {
-    switch (tab) {
-      case 'dashboard': return 'Vista general de tu negocio de grooming móvil';
-      case 'appointments': return 'Programa y gestiona las citas de tus clientes';
-      case 'clients': return 'Administra tu base de datos de clientes y mascotas';
-      case 'services': return 'Define precios y especialidades de tus servicios';
-      case 'products': return 'Catálogo, stock y alertas de mercadería';
-      case 'inventory': return 'Catálogo, stock y alertas de mercadería';
-      case 'purchases': return 'Gestión de compras y proveedores';
-      case 'medical': return 'Historial clínico y atenciones desde el perfil de cada mascota';
-      case 'vehicles': return 'Administra tu flota móvil, mantenimiento y gastos operativos';
-      case 'routes': return 'Optimiza las rutas de tus vehículos móviles';
-      case 'invoicing': return 'Consulta boletas y facturas; emite citas desde Lista de citas o Caja';
-      case 'payments': return 'Procesa pagos y administra cobros';
-      case 'staff': return 'Gestiona usuarios, roles, horarios y equipo de trabajo';
-      case 'cash-register': return 'Control de ingresos y gastos por vehículo';
-      case 'kardex': return 'Control de inventario y movimientos de productos';
-      case 'accounting': return 'Estados financieros, KPIs y análisis predictivo';
-      case 'exports-reports': return 'Exporta tus informes y datos';
-      case 'reports': return 'Analiza el rendimiento de tu negocio';
-      case 'notifications': return 'Gestiona alertas y notificaciones del sistema';
-      case 'settings': return 'Configura los parámetros de tu aplicación';
-      case 'companies': return 'Administra empresas y horarios laborales';
-      case 'users': return 'Gestiona usuarios, roles, horarios y equipo de trabajo';
-      case 'reviews': return 'Gestiona la retroalimentación de tus clientes';
-      case 'appointment-confirmation': return 'Sistema de confirmación y recordatorios automáticos';
-      case 'predictive-analytics': return 'Predicciones inteligentes con Machine Learning';
-      default: return 'Sistema de gestión para peluquerías móviles';
-    }
-  };
-
   return (
-    <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-50 shadow-sm dark:shadow-slate-950/50 transition-colors duration-200">
-      <div className="flex items-center justify-between h-16 px-4 sm:px-6">
-        {/* Botón menú móvil */}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="md:hidden mr-2"
-          onClick={onMenuClick}
-        >
+    <header
+      className="sticky top-0 z-50 border-b border-border bg-card/90 backdrop-blur-md supports-[backdrop-filter]:bg-card/75"
+      style={{ minHeight: 'var(--vf-header-h)' }}
+    >
+      <div className="flex items-center justify-between h-[var(--vf-header-h)] px-3 sm:px-5 gap-2">
+        <Button variant="ghost" size="sm" className="md:hidden shrink-0" onClick={onMenuClick} aria-label="Abrir menú">
           <Menu className="h-5 w-5" />
         </Button>
 
-        {/* Título de la página - responsive móvil / mediana / PC */}
-        <div className="flex-1 min-w-0 mr-2 max-w-[calc(100vw-12rem)] md:max-w-[280px] lg:max-w-md">
-          <h1 className="text-base sm:text-lg md:text-xl font-bold text-slate-900 dark:text-white leading-tight line-clamp-2">
-            {getPageTitle(activeTab)}
-          </h1>
-          <p className="text-[11px] sm:text-xs md:text-sm text-slate-500 dark:text-slate-400 truncate mt-0.5 max-w-[180px] sm:max-w-[220px] md:max-w-none">
-            {getPageDescription(activeTab)}
-          </p>
+        <div className="flex-1 min-w-0 mr-1 max-w-[min(100%,20rem)] lg:max-w-md">
+          <h1 className="vf-page-title text-base sm:text-lg truncate">{title}</h1>
+          <p className="text-[11px] sm:text-xs text-muted-foreground truncate mt-0.5">{description}</p>
         </div>
 
-        {/* Barra de búsqueda central */}
-        <div className="hidden lg:flex flex-1 max-w-md mx-4 lg:mx-6">
+        <div className="hidden lg:flex flex-1 max-w-md mx-2">
           <div className="relative w-full">
-            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-slate-400 dark:text-slate-500 pointer-events-none" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
-              placeholder="Buscar clientes, citas, servicios... (Ctrl+K)"
-              className="pl-10 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-lg focus:ring-2 focus:ring-primary transition-all cursor-pointer text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+              placeholder="Buscar… (Ctrl+K)"
+              className="pl-10 bg-muted/50 border-border cursor-pointer"
               onClick={onSearchOpen}
               readOnly
             />
           </div>
         </div>
 
-        {/* Controles del header */}
-        <div className="flex items-center space-x-1 sm:space-x-2">
-          {/* Botón de búsqueda móvil */}
-          <Button 
-            variant="ghost" 
-            size="sm" 
-            className="lg:hidden" 
-            onClick={onSearchOpen}
-          >
+        <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
+          <Button variant="ghost" size="sm" className="lg:hidden" onClick={onSearchOpen} aria-label="Buscar">
             <Search className="h-4 w-4" />
           </Button>
 
-          {/* Notificaciones */}
-          <NotificationCenter onViewAll={() => setActiveTab?.('notifications')} onViewDetails={handleViewNotificationDetails} />
+          <NotificationCenter
+            onViewAll={() => setActiveTab?.('notifications')}
+            onViewDetails={handleViewNotificationDetails}
+          />
 
-          {/* Selector de idioma */}
           <LanguageSelector authenticated={!!currentUser} />
 
-          {/* Selector de tema: Light / Dark / System */}
+          {/* Apariencia: modo + paleta + densidad */}
           <Popover>
             <PopoverTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-white/10 transition-colors"
-                aria-label="Cambiar tema"
-              >
-                {theme === 'light' && <Sun className="h-4 w-4 text-amber-500" />}
-                {theme === 'dark' && <Moon className="h-4 w-4 text-indigo-400" />}
-                {theme === 'system' && <Monitor className="h-4 w-4 text-slate-500 dark:text-slate-400" />}
+              <Button variant="ghost" size="sm" aria-label="Apariencia" className="rounded-lg">
+                {mode === 'light' && <Sun className="h-4 w-4 text-amber-500" />}
+                {mode === 'dark' && <Moon className="h-4 w-4 text-primary" />}
+                {mode === 'system' && <Monitor className="h-4 w-4 text-muted-foreground" />}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-48 p-2" align="end">
-              <p className="px-2 py-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tema</p>
-              <div className="grid gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => handleThemeChange('light')}
-                  className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-                    theme === 'light'
-                      ? 'bg-amber-50 text-amber-800 dark:bg-slate-800 dark:text-amber-200 dark:ring-1 dark:ring-slate-600'
-                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <Sun className="h-4 w-4" />
-                  Claro
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleThemeChange('dark')}
-                  className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-                    theme === 'dark'
-                      ? 'bg-indigo-50 text-indigo-800 dark:bg-slate-800 dark:text-indigo-200 dark:ring-1 dark:ring-slate-600'
-                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <Moon className="h-4 w-4" />
-                  Oscuro
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleThemeChange('system')}
-                  className={`flex items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-                    theme === 'system'
-                      ? 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200 dark:ring-1 dark:ring-slate-600'
-                      : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
-                  }`}
-                >
-                  <Monitor className="h-4 w-4" />
-                  Sistema
-                </button>
+            <PopoverContent className="w-72 p-3" align="end">
+              <p className="px-1 pb-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <Monitor className="h-3.5 w-3.5" /> Modo
+              </p>
+              <div className="grid grid-cols-3 gap-1 mb-3">
+                {([
+                  ['light', 'Claro', Sun],
+                  ['dark', 'Oscuro', Moon],
+                  ['system', 'Auto', Monitor],
+                ] as [Theme, string, typeof Sun][]).map(([id, label, Icon]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setMode(id)}
+                    className={`flex flex-col items-center gap-1 rounded-lg px-2 py-2 text-xs transition-colors ${
+                      mode === id
+                        ? 'bg-primary/15 text-primary ring-1 ring-primary/30'
+                        : 'text-muted-foreground hover:bg-muted'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <p className="px-1 pb-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <Palette className="h-3.5 w-3.5" /> Paleta
+              </p>
+              <div className="grid grid-cols-4 gap-1.5 mb-3">
+                {PALETTE_OPTIONS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    title={p.label}
+                    onClick={() => setPalette(p.id)}
+                    className={`h-8 rounded-lg border transition-all ${
+                      palette === p.id ? 'ring-2 ring-offset-2 ring-offset-background ring-primary scale-105' : 'opacity-80 hover:opacity-100'
+                    }`}
+                    style={{ background: p.swatch }}
+                    aria-label={p.label}
+                  />
+                ))}
+              </div>
+
+              <p className="px-1 pb-2 text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                <Rows3 className="h-3.5 w-3.5" /> Densidad
+              </p>
+              <div className="grid grid-cols-3 gap-1">
+                {([
+                  ['compact', 'Compacta'],
+                  ['comfortable', 'Cómoda'],
+                  ['spacious', 'Amplia'],
+                ] as [Density, string][]).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setDensity(id)}
+                    className={`rounded-lg px-2 py-2 text-[11px] font-medium transition-colors ${
+                      density === id
+                        ? 'bg-primary/15 text-primary ring-1 ring-primary/30'
+                        : 'text-muted-foreground hover:bg-muted'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
             </PopoverContent>
           </Popover>
 
-          {/* Menú de usuario */}
           <Popover open={userMenuOpen} onOpenChange={setUserMenuOpen}>
             <PopoverTrigger asChild>
-              <Button variant="ghost" size="sm" className="flex items-center space-x-1 sm:space-x-2">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 bg-primary rounded-full flex items-center justify-center overflow-hidden">
+              <Button variant="ghost" size="sm" className="flex items-center gap-1.5">
+                <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center overflow-hidden">
                   {currentUser?.avatar_url ? (
-                    <img src={currentUser.avatar_url} alt="Perfil" className="h-full w-full object-cover" />
+                    <img src={currentUser.avatar_url} alt="" className="h-full w-full object-cover" />
                   ) : (
-                    <UserRound className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-primary-foreground" />
+                    <UserRound className="h-4 w-4 text-primary-foreground" />
                   )}
                 </div>
                 <ChevronDown className="h-3 w-3 text-muted-foreground hidden sm:block" />
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-56 p-0" align="end">
-              <div className="p-4 border-b">
+              <div className="p-4 border-b border-border">
                 <p className="font-medium truncate">{currentUser?.name || 'Usuario'}</p>
-                <p className="text-sm text-muted-foreground truncate">{currentUser?.email || 'email@smartpet.com'}</p>
+                <p className="text-sm text-muted-foreground truncate">{currentUser?.email || ''}</p>
                 <p className="text-xs text-muted-foreground mt-1 capitalize">
                   {currentUser?.role_display || currentUser?.role || 'Sin rol'}
                 </p>
@@ -295,12 +264,22 @@ export function Header({ activeTab, setActiveTab, onSearchOpen, currentUser, onS
                   <UserRound className="h-4 w-4 mr-2" />
                   Mi Perfil
                 </Button>
-                <Button variant="ghost" size="sm" className="w-full justify-start" onClick={() => setActiveTab?.('settings')}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start"
+                  onClick={() => setActiveTab?.('settings')}
+                >
                   <Settings2 className="h-4 w-4 mr-2" />
                   Configuración
                 </Button>
-                <div className="border-t my-2"></div>
-                <Button variant="ghost" size="sm" className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10" onClick={onLogout}>
+                <div className="border-t border-border my-2" />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="w-full justify-start text-destructive hover:text-destructive hover:bg-destructive/10"
+                  onClick={onLogout}
+                >
                   <LogOut className="h-4 w-4 mr-2" />
                   Cerrar Sesión
                 </Button>
@@ -309,6 +288,7 @@ export function Header({ activeTab, setActiveTab, onSearchOpen, currentUser, onS
           </Popover>
         </div>
       </div>
+
       <UserProfileModal
         open={profileModalOpen}
         onOpenChange={setProfileModalOpen}

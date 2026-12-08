@@ -226,24 +226,19 @@ export function Treasury() {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl text-primary">Tesorería</h1>
-          <p className="text-muted-foreground">
-            Cuentas por cobrar y por pagar, con registro de cobros/pagos y vencimientos.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={reloadAll} disabled={loading} className="gap-2">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Actualizar
-          </Button>
-        </div>
+    <div className="vf-page animate-fade-in">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Cuentas por cobrar y por pagar, cobros/pagos y vencimientos
+        </p>
+        <Button variant="outline" onClick={reloadAll} disabled={loading} className="gap-2 shrink-0">
+          <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+          Actualizar
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <Card className="p-4">
+      <div className="vf-kpi-grid">
+        <Card className="vf-card-surface p-4">
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm text-muted-foreground">CxC (Saldo)</p>

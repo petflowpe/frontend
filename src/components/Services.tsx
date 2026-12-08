@@ -372,27 +372,22 @@ export function Services() {
   );
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-            📋 Catálogo de Servicios
-          </h1>
-          <p className="text-muted-foreground text-lg">
-            Gestión de servicios con precios diferenciados por tamaño y raza
-          </p>
-        </div>
+    <div className="vf-page animate-fade-in">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Servicios con precios diferenciados por tamaño y raza
+        </p>
         <Dialog open={showNewService} onOpenChange={(open) => {
           setShowNewService(open);
           if (!open) setEditingService(null);
         }}>
           <DialogTrigger asChild>
-            <Button size="lg">
-              <Plus className="h-5 w-5 mr-2" />
+            <Button className="vf-gradient-btn">
+              <Plus className="h-4 w-4 mr-2" />
               Nuevo Servicio
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-5xl max-h-[95vh] overflow-y-auto">
+          <DialogContent className="max-w-5xl max-h-[min(95dvh,920px)] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>
                 {editingService ? 'Editar Servicio' : 'Nuevo Servicio'}

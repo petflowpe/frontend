@@ -4,7 +4,7 @@ import { MonthView } from './MonthView';
 import { WeekView } from './WeekView';
 import { WeekViewWithResources } from './WeekViewWithResources';
 import { ResourceView } from './ResourceView';
-import { NewAppointmentDialog } from './NewAppointmentDialog';
+import { NewAppointmentDialog } from '../appointments/NewAppointmentDialog';
 import { AppointmentDetailsDialog } from './AppointmentDetailsDialog';
 import { CalendarFiltersBar, type QuickChip } from './CalendarFiltersBar';
 import { CalendarKpiBar } from './CalendarKpiBar';
@@ -56,7 +56,6 @@ export function CalendarLayout({ currentUser, onNavigate }: CalendarLayoutProps)
   const {
     appointments,
     loading,
-    createAppointment,
     updateAppointment,
     deleteAppointment,
     changeAppointmentStatus,
@@ -295,15 +294,6 @@ export function CalendarLayout({ currentUser, onNavigate }: CalendarLayoutProps)
 
   const handleAppointmentClick = (appointment: any) => setSelectedAppointment(appointment);
 
-  const handleSaveNewAppointment = async (appointment: any): Promise<void> => {
-    if (editingAppointment) {
-      await updateAppointment(appointment.id, appointment);
-      return;
-    }
-    const created = await createAppointment(appointment);
-    window.dispatchEvent(new CustomEvent('appointment-created', { detail: { appointment: created } }));
-  };
-
   const handleEditAppointment = (appointment: any) => {
     setEditingAppointment(appointment);
     const dateStr = appointment.date || '';
@@ -420,7 +410,7 @@ export function CalendarLayout({ currentUser, onNavigate }: CalendarLayoutProps)
   const dayResources = selectedResources.length > 0 ? selectedResources : resourceList;
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] p-2 sm:p-3 gap-1.5 overflow-hidden">
+    <div className="flex flex-col flex-1 min-h-0 h-full max-h-full p-2 sm:p-3 gap-2 overflow-hidden bg-background">
       <CalendarHeader
         currentDate={currentDate}
         onDateChange={setCurrentDate}
@@ -463,10 +453,10 @@ export function CalendarLayout({ currentUser, onNavigate }: CalendarLayoutProps)
 
       <CalendarKpiBar appointments={kpiAppointments} rangeLabel={rangeLabel} />
 
-      <div className="flex-1 min-h-0 flex flex-col relative border rounded-lg overflow-hidden bg-card">
+      <div className="flex-1 min-h-0 flex flex-col relative border border-border rounded-xl overflow-hidden bg-card shadow-sm">
         <CalendarStatusLegend />
         {loading && (
-          <div className="absolute top-8 right-2 z-20 text-xs bg-background/90 border rounded px-2 py-1 text-muted-foreground shadow-sm">
+          <div className="absolute top-8 right-2 z-20 text-xs bg-background/95 border border-border rounded-md px-2.5 py-1 text-muted-foreground shadow-sm">
             Cargando citas…
           </div>
         )}
@@ -515,6 +505,21 @@ export function CalendarLayout({ currentUser, onNavigate }: CalendarLayoutProps)
               intervalMinutes={viewProps.intervalMinutes}
             />
           )}
+          {(view === 'resource' || view === 'day') && dayResources.length === 0 && (
+            <div className="h-full flex flex-col items-center justify-center gap-3 px-6 text-center">
+              <p className="vf-section-title">Sin móviles configurados</p>
+              <p className="text-sm text-muted-foreground max-w-sm">
+                Configura la flota para ver la agenda por recurso, o cambia a vista mes/semana.
+              </p>
+              <button
+                type="button"
+                className="text-sm font-semibold text-primary hover:underline"
+                onClick={() => onNavigate?.('vehicles')}
+              >
+                Ir a Vehículos y Flota
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -539,15 +544,19 @@ export function CalendarLayout({ currentUser, onNavigate }: CalendarLayoutProps)
       />
 
       <NewAppointmentDialog
-        isOpen={isNewAppointmentOpen}
-        onClose={handleCloseNewAppointmentDialog}
-        prefilledDate={prefilledDate}
-        prefilledTime={prefilledTime}
-        prefilledResourceId={prefilledResourceId}
+        open={isNewAppointmentOpen}
+        onOpenChange={(open) => {
+          if (!open) handleCloseNewAppointmentDialog();
+          else setIsNewAppointmentOpen(true);
+        }}
+        onSuccess={() => {
+          refreshAppointments();
+          handleCloseNewAppointmentDialog();
+        }}
+        initialDate={prefilledDate ? format(prefilledDate, 'yyyy-MM-dd') : undefined}
+        initialTime={prefilledTime}
+        initialVehicleId={prefilledResourceId}
         editingAppointment={editingAppointment}
-        existingAppointments={appointments}
-        onSave={handleSaveNewAppointment}
-        vehicles={dayResources}
       />
 
       {invoiceAppointmentId && (

@@ -11,6 +11,8 @@ export function getPublicBookingSlug(): string {
     const q = new URLSearchParams(window.location.search).get('company')?.trim().toLowerCase();
     if (q) return q;
   }
+  // Fallback local/piloto: empresa configurada en BD con booking_slug=petflow
+  if (import.meta.env.DEV) return 'petflow';
   return '';
 }
 

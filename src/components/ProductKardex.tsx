@@ -294,27 +294,18 @@ export function ProductKardex() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl flex items-center justify-center">
-              <Layers className="h-6 w-6 text-white" />
-            </div>
-            Kardex de Productos
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Control completo de movimientos de inventario
-          </p>
-        </div>
-        <div className="flex gap-2">
+    <div className="vf-page animate-fade-in">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Movimientos de inventario, mermas y márgenes
+        </p>
+        <div className="flex flex-wrap gap-2">
           <Button variant={showReports ? 'secondary' : 'outline'} onClick={() => setShowReports((v) => !v)}>
             <BarChart3 className="mr-2 h-4 w-4" />
             Mermas y márgenes
           </Button>
           <Button
-            className="bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700"
+            className="vf-gradient-btn"
             onClick={() => handleExportKardex()}
             disabled={exporting}
           >

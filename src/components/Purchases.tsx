@@ -399,14 +399,11 @@ export function Purchases() {
   };
 
   return (
-    <div className="p-6 space-y-6 animate-fade-in">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Compras</h1>
-          <p className="text-muted-foreground">
-            Órdenes, recepción a inventario/kardex y pagos a proveedores
-          </p>
-        </div>
+    <div className="vf-page animate-fade-in">
+      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Órdenes, recepción a inventario/kardex y pagos a proveedores
+        </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={exportCsv}>
             <Download className="h-4 w-4 mr-2" />

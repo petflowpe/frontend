@@ -102,7 +102,7 @@ const DialogContent = React.forwardRef<
           ...style,
         }}
         className={cn(
-          "bg-background fixed top-[50%] left-[50%] z-[2001] grid w-full max-w-[calc(100%-2rem)] max-h-[92vh] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-2xl duration-200",
+          "bg-background text-foreground fixed top-[50%] left-[50%] z-[2001] grid w-full max-w-[calc(100%-2rem)] max-h-[min(92dvh,920px)] overflow-y-auto translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border border-border p-6 shadow-2xl duration-200",
           !hasCustomMaxWidth && "sm:max-w-lg",
           className,
         )}

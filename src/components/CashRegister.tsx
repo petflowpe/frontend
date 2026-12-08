@@ -258,19 +258,13 @@ export function CashRegister() {
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold text-green-700 flex items-center gap-2">
-            <Calculator className="w-8 h-8" />
-            Cierre de caja — visitas móviles
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            {currentSession
-              ? `Sesión abierta desde ${new Date(currentSession.opened_at).toLocaleTimeString('es-PE')}`
-              : 'Abra caja para registrar cobros del día'}
-          </p>
-        </div>
+    <div className="vf-page animate-fade-in">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="text-sm text-muted-foreground max-w-xl">
+          {currentSession
+            ? `Sesión abierta desde ${new Date(currentSession.opened_at).toLocaleTimeString('es-PE')}`
+            : 'Abre caja para registrar cobros del día'}
+        </p>
         <div className="flex flex-wrap gap-2 items-center">
           {branches.length > 1 && (
             <Select value={String(branchId)} onValueChange={(v) => setBranchId(parseInt(v, 10))}>

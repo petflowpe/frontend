@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
-import { motion } from 'motion/react';
-import { Calendar, Clock, Plus, Search, Filter, MapPin, Phone, Car, FileText, CheckCircle, User, Mail, AlertCircle, X, ChevronRight, PawPrint, Package, Shield, DollarSign, Edit, Trash2, Repeat, Bell, History, Copy, AlertTriangle, Loader2 } from 'lucide-react';
+import { Calendar, Plus, History, Copy } from 'lucide-react';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -33,6 +32,9 @@ import { getAppointmentDateOnly } from './calendar/calendarDateUtils';
 import { matchesBookingSourceFilter } from '../utils/bookingSourceHelpers';
 import { IssueDocumentDialog } from './appointments/IssueDocumentDialog';
 import { DocumentCorrectionDialog } from './appointments/DocumentCorrectionDialog';
+import { PageContainer } from './layout/PageContainer';
+import { PageHeader } from './layout/PageHeader';
+import { getAppointmentBlockClasses, getStatusLabel } from './calendar/calendarAppointmentStyles';
 
 // Días de la semana
 const weekDays = [
@@ -314,27 +316,8 @@ export function Appointments() {
     }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'confirmed': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
-      case 'pending': return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200';
-      case 'in-progress': return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200';
-      case 'cancelled': return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200';
-      case 'completed': return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200';
-      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
-    }
-  };
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case 'confirmed': return 'Confirmada';
-      case 'pending': return 'Pendiente';
-      case 'in-progress': return 'En Progreso';
-      case 'cancelled': return 'Cancelada';
-      case 'completed': return 'Completada';
-      default: return status;
-    }
-  };
+  const getStatusColor = (status: string) => getAppointmentBlockClasses(status);
+  const getStatusText = (status: string) => getStatusLabel(status);
 
   const filteredAppointments = (appointments || []).filter(appointment => {
     const term = searchTerm.toLowerCase();
@@ -399,60 +382,73 @@ export function Appointments() {
   const pendingToday = todayAppointments.filter(apt => apt.status === 'pending' || apt.status === 'confirmed').length;
   const recurringCount = (appointments || []).filter(apt => apt.recurring).length;
 
-  return (
-    <div className="p-6 space-y-6 animate-fade-in">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-            📅 Gestión Avanzada de Citas
-          </h1>
-          <p className="text-muted-foreground text-lg">
-            Sistema completo con búsqueda inteligente, recurrencias y recordatorios automáticos
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={() => setShowHistory(true)}>
-            <History className="h-4 w-4 mr-2" />
-            Historial
-          </Button>
-          <Button 
-            size="lg" 
-            className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
-            onClick={() => setShowNewAppointment(true)}
-          >
-            <Plus className="h-5 w-5 mr-2" />
-            Nueva Cita
-          </Button>
+  const historyAppointments = (appointments || [])
+    .filter((a) => ['completed', 'cancelled'].includes(String(a.status)))
+    .slice(0, 40);
 
-          <NewAppointmentDialog 
-            open={showNewAppointment} 
-            onOpenChange={(open) => { 
-              setShowNewAppointment(open); 
-              if (!open) {
-                setNewAppointmentInitialPet(null);
-                setNewAppointmentInitialClient(null);
-              }
-            }} 
-            onSuccess={() => fetchAppointments()}
-            initialPetForNewAppointment={newAppointmentInitialPet}
-            initialClientForNewAppointment={newAppointmentInitialClient}
-          />
-          
-          <RescheduleDialog
-            open={showRescheduleDialog}
-            onOpenChange={(open) => {
-              setShowRescheduleDialog(open);
-              if (!open) setAppointmentToReschedule(null);
-            }}
-            appointment={appointmentToReschedule}
-            onSuccess={() => {
-              fetchAppointments();
-              setShowRescheduleDialog(false);
-              setAppointmentToReschedule(null);
-            }}
-          />
-        </div>
-      </div>
+  return (
+    <PageContainer className="animate-fade-in">
+      <PageHeader
+        showTitle={false}
+        description="Filtros, recurrencias y seguimiento operativo de citas"
+        actions={
+          <>
+            <Button variant="outline" onClick={() => setShowHistory(true)}>
+              <History className="h-4 w-4 mr-2" />
+              Historial
+            </Button>
+            <Button className="vf-gradient-btn" onClick={() => setShowNewAppointment(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              Nueva Cita
+            </Button>
+          </>
+        }
+      />
+
+      <NewAppointmentDialog
+        open={showNewAppointment}
+        onOpenChange={(open) => {
+          setShowNewAppointment(open);
+          if (!open) {
+            setNewAppointmentInitialPet(null);
+            setNewAppointmentInitialClient(null);
+          }
+        }}
+        onSuccess={() => fetchAppointments()}
+        initialPetForNewAppointment={newAppointmentInitialPet}
+        initialClientForNewAppointment={newAppointmentInitialClient}
+      />
+
+      <RescheduleDialog
+        open={showRescheduleDialog}
+        onOpenChange={(open) => {
+          setShowRescheduleDialog(open);
+          if (!open) setAppointmentToReschedule(null);
+        }}
+        appointment={appointmentToReschedule}
+        onSuccess={() => {
+          fetchAppointments();
+          setShowRescheduleDialog(false);
+          setAppointmentToReschedule(null);
+        }}
+      />
+
+      <RecurringSeriesDialog
+        open={showRecurringSeriesDialog}
+        onOpenChange={setShowRecurringSeriesDialog}
+        seriesId={selectedSeriesId}
+        appointments={appointments || []}
+        onEditSeries={handleEditRecurringSeries}
+      />
+      {selectedSeriesId && (
+        <EditRecurringSeriesDialog
+          open={showEditRecurringSeriesDialog}
+          onOpenChange={setShowEditRecurringSeriesDialog}
+          seriesId={selectedSeriesId}
+          appointments={appointments || []}
+          onSuccess={() => fetchAppointments()}
+        />
+      )}
 
       {/* Stats Cards */}
       <AppointmentStats appointments={appointments || []} />
@@ -472,7 +468,7 @@ export function Appointments() {
         vehicles={vehiclesDatabase}
         onClearFilters={() => {
           setStatusFilter('all');
-          setDateFilter('today');
+          setDateFilter('week');
           setVehicleFilter('all');
           setBookingSourceFilter('all');
           setGroomerFilter('all');
@@ -482,55 +478,55 @@ export function Appointments() {
       />
 
       {petFilter !== 'all' && (
-        <div className="flex items-center justify-between rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800">
+        <div className="flex items-center justify-between rounded-lg border border-info/30 bg-info/10 px-3 py-2 text-sm text-foreground">
           <span>Filtro activo por mascota desde Gestión de Mascotas</span>
           <Button variant="ghost" size="sm" onClick={() => setPetFilter('all')}>Quitar filtro</Button>
         </div>
       )}
 
-      {/* Appointments List */}
       <div className="space-y-4">
-        {filteredAppointments.map((appointment) => (
-          <AppointmentCard
-            key={appointment.id}
-            appointment={appointment}
-            onComplete={handleMarkAsCompleted}
-            onCancel={handleCancelAppointment}
-            onClone={handleCloneAppointment}
-            onReschedule={handleReschedule}
-            onGenerateInvoice={handleGenerateInvoice}
-            onCorrectDocument={handleCorrectDocument}
-            onCollectPayment={handleCollectPayment}
-            onViewRecurringSeries={handleViewRecurringSeries}
-            onConfirm={async (id) => {
-              try {
-                await confirmAppointment(id);
-                toast.success('Cita confirmada', {
-                  description: 'La cita ha sido confirmada correctamente'
-                });
-              } catch {
-                toast.error('Error al confirmar la cita', {
-                  description: 'No se pudo confirmar la cita. Por favor, intenta nuevamente.'
-                });
-              }
-            }}
-            onSendReminder={handleSendReminder}
-            sendingReminder={sendingReminder}
-            completingAppointment={completingAppointment}
-            cancellingAppointment={cancellingAppointment}
-            cloningAppointment={cloningAppointment}
-            getStatusColor={getStatusColor}
-            getStatusText={getStatusText}
-          />
-        ))}
-        {loadingAppointments && (
+        {loadingAppointments ? (
           <div className="space-y-4">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Card key={i} className="p-6 border-2 animate-pulse">
-                <div className="h-24 bg-gray-200 rounded-lg dark:bg-gray-700"></div>
+              <Card key={i} className="p-6 border border-border animate-pulse vf-card-surface">
+                <div className="h-24 bg-muted rounded-lg" />
               </Card>
             ))}
           </div>
+        ) : (
+          filteredAppointments.map((appointment) => (
+            <AppointmentCard
+              key={appointment.id}
+              appointment={appointment}
+              onComplete={handleMarkAsCompleted}
+              onCancel={handleCancelAppointment}
+              onClone={handleCloneAppointment}
+              onReschedule={handleReschedule}
+              onGenerateInvoice={handleGenerateInvoice}
+              onCorrectDocument={handleCorrectDocument}
+              onCollectPayment={handleCollectPayment}
+              onViewRecurringSeries={handleViewRecurringSeries}
+              onConfirm={async (id) => {
+                try {
+                  await confirmAppointment(id);
+                  toast.success('Cita confirmada', {
+                    description: 'La cita ha sido confirmada correctamente'
+                  });
+                } catch {
+                  toast.error('Error al confirmar la cita', {
+                    description: 'No se pudo confirmar la cita. Por favor, intenta nuevamente.'
+                  });
+                }
+              }}
+              onSendReminder={handleSendReminder}
+              sendingReminder={sendingReminder}
+              completingAppointment={completingAppointment}
+              cancellingAppointment={cancellingAppointment}
+              cloningAppointment={cloningAppointment}
+              getStatusColor={getStatusColor}
+              getStatusText={getStatusText}
+            />
+          ))
         )}
       </div>
 
@@ -570,7 +566,6 @@ export function Appointments() {
         />
       )}
 
-      {/* Dialog: Clonar Cita */}
       <Dialog open={showCloneDialog} onOpenChange={setShowCloneDialog}>
         <DialogContent>
           <DialogHeader>
@@ -599,6 +594,35 @@ export function Appointments() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+
+      <Dialog open={showHistory} onOpenChange={setShowHistory}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Historial de citas</DialogTitle>
+            <DialogDescription>Completadas y canceladas recientes</DialogDescription>
+          </DialogHeader>
+          <div className="max-h-[60vh] overflow-y-auto space-y-2 pr-1">
+            {historyAppointments.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-6 text-center">No hay citas históricas para mostrar</p>
+            ) : (
+              historyAppointments.map((apt) => (
+                <div
+                  key={apt.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium truncate">{apt.clientName || apt.client} — {apt.petName || apt.pet}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {getAppointmentDateOnly(apt.date)} · {apt.time || '—'}
+                    </p>
+                  </div>
+                  <Badge className={getStatusColor(String(apt.status))}>{getStatusText(String(apt.status))}</Badge>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </PageContainer>
   );
 }

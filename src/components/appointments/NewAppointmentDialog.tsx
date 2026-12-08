@@ -90,9 +90,27 @@ interface NewAppointmentDialogProps {
   initialPetForNewAppointment?: { petId?: string; clientId?: string; petName?: string; ownerName?: string } | null;
   /** Al abrir desde Clientes, pre-selecciona el cliente en paso 1 */
   initialClientForNewAppointment?: { clientId?: string; clientDocument?: string; clientName?: string } | null;
+  /** Prefill desde Agenda Visual (clic en slot) */
+  initialDate?: string;
+  initialTime?: string;
+  initialVehicleId?: string;
+  /** Edición desde Agenda */
+  editingAppointment?: any | null;
 }
 
-export function NewAppointmentDialog({ open, onOpenChange, onSuccess, onNewClientRequest, newClient, initialPetForNewAppointment, initialClientForNewAppointment }: NewAppointmentDialogProps) {
+export function NewAppointmentDialog({
+  open,
+  onOpenChange,
+  onSuccess,
+  onNewClientRequest,
+  newClient,
+  initialPetForNewAppointment,
+  initialClientForNewAppointment,
+  initialDate,
+  initialTime,
+  initialVehicleId,
+  editingAppointment,
+}: NewAppointmentDialogProps) {
   const [step, setStep] = useState(1);
   const [searchTerm, setSearchTerm] = useState('');
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
@@ -101,12 +119,13 @@ export function NewAppointmentDialog({ open, onOpenChange, onSuccess, onNewClien
   const [availabilityError, setAvailabilityError] = useState<string | null>(null);
   const [availabilitySuggestions, setAvailabilitySuggestions] = useState<string[]>([]);
   const [showNewClientDialog, setShowNewClientDialog] = useState(false);
+  const isEditing = Boolean(editingAppointment?.id);
   
   const { clients, refreshClients, loading: loadingClients, loadClientPets } = useClients();
   const { products } = useProducts();
   const { services } = useServices();
   const { vehicles } = useVehicles();
-  const { appointments, createAppointment } = useAppointments();
+  const { appointments, createAppointment, updateAppointment } = useAppointments();
 
   // Cargar clientes cuando se abre el diálogo
   useEffect(() => {
@@ -139,30 +158,141 @@ export function NewAppointmentDialog({ open, onOpenChange, onSuccess, onNewClien
   const watchedTime = watch('time');
   const watchedVehicle = watch('vehicle');
 
-  // Reset logic
+  const resolveVehicle = (id?: string | null) => {
+    if (!id || !vehicles?.length) return undefined as any;
+    const v = vehicles.find((x: any) => String(x.id) === String(id));
+    if (!v) return undefined as any;
+    return {
+      id: String(v.id),
+      name: v.name || v.plate || `Vehículo ${v.id}`,
+      driver: v.driver || v.driverName || '',
+      driverName: v.driverName || v.driver || '',
+    };
+  };
+
+  // Reset al abrir (+ prefills de Agenda)
   useEffect(() => {
-    if (open) {
-      setStep(1);
-      form.reset({
-        client: undefined as any,
-        pet: undefined as any,
-        vehicle: undefined as any,
-        items: [],
-        date: '',
-        time: '',
-        notes: '',
-        isRecurring: false,
-        recurrenceType: 'weekly',
-        recurrenceDays: [],
-        recurrenceOccurrences: 4,
-        recurrenceFixedTime: true,
-        reminderEnabled: true,
-        reminderHours: 24,
+    if (!open) return;
+    setStep(1);
+    const vehId =
+      initialVehicleId ||
+      editingAppointment?.vehicle?.id ||
+      editingAppointment?.vehicle ||
+      undefined;
+    form.reset({
+      client: undefined as any,
+      pet: undefined as any,
+      vehicle: resolveVehicle(vehId != null ? String(vehId) : undefined),
+      items: [],
+      date: initialDate || '',
+      time: initialTime || '',
+      notes: '',
+      isRecurring: false,
+      recurrenceType: 'weekly',
+      recurrenceDays: [],
+      recurrenceOccurrences: 4,
+      recurrenceFixedTime: true,
+      reminderEnabled: true,
+      reminderHours: 24,
+    });
+    setAvailabilityError(null);
+    setAvailabilitySuggestions([]);
+    setSearchTerm('');
+  }, [open, initialDate, initialTime, initialVehicleId, editingAppointment?.id, form]);
+
+  // Cuando llegan vehículos, aplicar prefill de móvil si aún no hay
+  useEffect(() => {
+    if (!open || !initialVehicleId || !vehicles?.length) return;
+    if (getValues('vehicle')?.id) return;
+    const veh = resolveVehicle(initialVehicleId);
+    if (veh) setValue('vehicle', veh);
+  }, [open, initialVehicleId, vehicles, getValues, setValue]);
+
+  // Prefill edición desde Agenda
+  useEffect(() => {
+    if (!open || !editingAppointment?.id || !clients?.length) return;
+
+    const apt = editingAppointment;
+    const clientId = String(apt.clientId || apt.client_id || '');
+    const client = clients.find((c: any) => String(c.id) === clientId);
+    if (!client) return;
+
+    let cancelled = false;
+    (async () => {
+      setValue('client', {
+        id: client.id,
+        fullName: client.fullName,
+        documentNumber: client.documentNumber,
+        phone1: client.phone1,
+        address: client.address,
+        district: client.district,
       });
-      setAvailabilityError(null);
-      setAvailabilitySuggestions([]);
-    }
-  }, [open, form]);
+
+      let clientPets = client.pets || [];
+      if (clientPets.length === 0 && loadClientPets) {
+        clientPets = await loadClientPets(String(client.id));
+      }
+      if (cancelled) return;
+
+      const petId = String(apt.petId || apt.pet_id || '');
+      const pet = clientPets.find((p: any) => String(p.id) === petId) || clientPets[0];
+      if (pet) {
+        setValue('pet', {
+          id: pet.id,
+          name: pet.name,
+          breed: pet.breed || '',
+          size: pet.size,
+        });
+      }
+
+      const dateStr = String(apt.date || '');
+      if (dateStr) setValue('date', dateStr.slice(0, 10));
+
+      let timeStr = String(apt.time || '').trim();
+      if (timeStr.includes('T')) timeStr = timeStr.slice(11, 16);
+      else if (timeStr.length > 5) timeStr = timeStr.slice(0, 5);
+      if (timeStr) setValue('time', timeStr);
+      if (apt.notes != null) setValue('notes', String(apt.notes));
+
+      const vehId = apt.vehicle?.id ?? apt.vehicle ?? initialVehicleId;
+      const veh = resolveVehicle(vehId != null ? String(vehId) : undefined);
+      if (veh) setValue('vehicle', veh);
+
+      if (Array.isArray(apt.items) && apt.items.length > 0) {
+        setValue(
+          'items',
+          apt.items.map((it: any) => ({
+            id: it.id,
+            type: (it.type === 'product' ? 'product' : 'service') as 'service' | 'product',
+            name: it.name || it.serviceType || 'Ítem',
+            price: Number(it.price || 0),
+            duration: it.duration,
+            cost: it.cost,
+            priceNote: it.priceNote,
+          }))
+        );
+      } else if (apt.serviceType && services?.length) {
+        const svc = services.find((s: any) => s.name === apt.serviceType) || services[0];
+        if (svc) {
+          setValue('items', [
+            {
+              id: svc.id,
+              type: 'service' as const,
+              name: svc.name,
+              price: Number(svc.price || 0),
+              duration: svc.duration || 60,
+            },
+          ]);
+        }
+      }
+
+      setStep(3);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, editingAppointment?.id, clients, services, loadClientPets, setValue, initialVehicleId, vehicles]);
 
   // Abrir directamente en paso 3 (crear cita) con mascota pre-seleccionada (desde módulo Mascotas)
   useEffect(() => {
@@ -463,19 +593,39 @@ export function NewAppointmentDialog({ open, onOpenChange, onSuccess, onNewClien
         baseAppointment.recurrenceSeriesId = `series-${Date.now()}`;
       }
 
-      await createAppointment(baseAppointment);
+      if (!data.pet?.id) {
+        toast.error('Selecciona una mascota');
+        setIsSubmitting(false);
+        return;
+      }
 
-      toast.success("Cita creada exitosamente", {
-        description: data.isRecurring 
-          ? "Serie de citas creada correctamente"
-          : `Cita agendada para ${data.date} a las ${data.time}`
-      });
+      if (isEditing && editingAppointment?.id) {
+        await updateAppointment(String(editingAppointment.id), {
+          ...baseAppointment,
+          id: String(editingAppointment.id),
+          status: editingAppointment.status || baseAppointment.status,
+        } as any);
+        toast.success('Cita actualizada', {
+          description: `${data.date} a las ${data.time}`,
+        });
+      } else {
+        const created = await createAppointment(baseAppointment);
+        toast.success('Cita creada exitosamente', {
+          description: data.isRecurring
+            ? 'Serie de citas creada correctamente'
+            : `Cita agendada para ${data.date} a las ${data.time}`,
+        });
+        window.dispatchEvent(
+          new CustomEvent('appointment-created', { detail: { appointment: created } })
+        );
+      }
+
       onOpenChange(false);
       if (onSuccess) onSuccess();
 
     } catch (e: any) {
-      toast.error("Error al crear la cita", {
-        description: e.message || "No se pudo crear la cita. Verifica que todos los campos estén completos y que el vehículo esté disponible."
+      toast.error(isEditing ? 'Error al actualizar la cita' : 'Error al crear la cita', {
+        description: e.message || 'Verifica los datos, cobertura del vehículo y disponibilidad.',
       });
     } finally {
       setIsSubmitting(false);
@@ -514,10 +664,16 @@ export function NewAppointmentDialog({ open, onOpenChange, onSuccess, onNewClien
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-5xl h-[90vh] flex flex-col p-0 gap-0 bg-gray-50 dark:bg-gray-900 overflow-hidden">
-        <DialogHeader className="bg-white dark:bg-gray-800 border-b p-6">
-          <DialogTitle>Nueva Cita - Paso {step} de 4</DialogTitle>
-          <DialogDescription>Complete los datos requeridos</DialogDescription>
+      <DialogContent className="max-w-5xl max-h-[min(90dvh,920px)] h-[min(90dvh,920px)] flex flex-col p-0 gap-0 bg-background overflow-hidden">
+        <DialogHeader className="bg-card border-b border-border p-6">
+          <DialogTitle>
+            {isEditing ? 'Editar cita' : 'Nueva cita'} — Paso {step} de 4
+          </DialogTitle>
+          <DialogDescription>
+            {isEditing
+              ? 'Actualiza los datos de la cita seleccionada en la agenda'
+              : 'Completa cliente, servicios, horario y confirmación'}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 overflow-y-auto p-6">
@@ -887,7 +1043,7 @@ export function NewAppointmentDialog({ open, onOpenChange, onSuccess, onNewClien
           )}
         </div>
 
-        <div className="bg-white dark:bg-gray-800 border-t p-6 flex justify-between">
+        <div className="bg-card border-t border-border p-6 flex justify-between">
           {step > 1 ? (
              <Button variant="outline" onClick={prevStep}>
                <ArrowLeft className="mr-2 h-4 w-4" /> Anterior
@@ -903,18 +1059,18 @@ export function NewAppointmentDialog({ open, onOpenChange, onSuccess, onNewClien
           ) : (
              <Button 
                onClick={handleSubmit(onSubmit)} 
-               className="bg-green-600 hover:bg-green-700 text-white"
+               className="vf-gradient-btn"
                disabled={isSubmitting}
              >
                {isSubmitting ? (
                  <>
                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                   Creando cita...
+                   {isEditing ? 'Guardando…' : 'Creando cita…'}
                  </>
                ) : (
                  <>
                    <CheckCircle2 className="mr-2 h-4 w-4" />
-                   Confirmar Cita
+                   {isEditing ? 'Guardar cambios' : 'Confirmar cita'}
                  </>
                )}
              </Button>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { AppProvider } from './contexts/AppContext';
 import { AuthProvider } from './context/AuthContext';
+import { AppearanceProvider } from './context/AppearanceContext';
 import { NotificationProvider } from './contexts/NotificationContext';
 import { Sidebar } from './components/Sidebar';
 import { Header } from './components/Header';
@@ -633,13 +634,15 @@ export default function App() {
         console.error('Error capturado por ErrorBoundary:', error, errorInfo);
       }}
     >
-      <AuthProvider>
-        <AppProvider>
-          <NotificationProvider>
-            <AppContent />
-          </NotificationProvider>
-        </AppProvider>
-      </AuthProvider>
+      <AppearanceProvider>
+        <AuthProvider>
+          <AppProvider>
+            <NotificationProvider>
+              <AppContent />
+            </NotificationProvider>
+          </AppProvider>
+        </AuthProvider>
+      </AppearanceProvider>
     </ErrorBoundary>
   );
 }

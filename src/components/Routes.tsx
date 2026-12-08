@@ -859,26 +859,20 @@ export function Routes({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   );
 
   return (
-    <div className="p-6 space-y-6 animate-fade-in">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-            🗺️ Gestión Inteligente de Rutas
-          </h1>
-          <p className="text-muted-foreground text-lg">
-            Optimización automática por zonas con límites geográficos
-          </p>
-        </div>
-        <div className="flex space-x-3">
-          <Button variant="default" className="bg-slate-900 text-white hover:bg-slate-800" onClick={() => {
+    <div className="vf-page animate-fade-in">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Optimización de rutas por zonas y seguimiento operativo
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => {
             if (onNavigate) onNavigate('driver-session');
             else toast.error('Navegación no disponible');
           }}>
             <Car className="h-4 w-4 mr-2" />
-            App Chofer (Simulador)
+            App Chofer
           </Button>
-          <Button variant="secondary" className="bg-blue-100 text-blue-800 hover:bg-blue-200" onClick={() => {
+          <Button variant="secondary" onClick={() => {
             if (onNavigate) onNavigate('operations-center');
             else toast.error('Navegación no disponible');
           }}>

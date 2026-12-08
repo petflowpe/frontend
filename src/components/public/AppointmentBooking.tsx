@@ -327,25 +327,33 @@ export function AppointmentBooking({ isOpen, onClose, currentUser }: Appointment
   const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
   return (
-    <Dialog open={isOpen} onOpenChange={resetForm}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) resetForm();
+      }}
+    >
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto border-[var(--sp-line,#e2e8f0)]">
         {!showConfirmation ? (
           <>
             <DialogHeader>
-              <DialogTitle className="text-2xl font-bold">Agendar Cita</DialogTitle>
+              <DialogTitle className="text-2xl font-bold tracking-tight" style={{ fontFamily: 'Syne, Manrope, sans-serif' }}>
+                Reservar cita
+              </DialogTitle>
+              <p className="text-sm text-slate-500 mt-1">SmartPet · confirmación en minutos</p>
               <div className="flex items-center gap-2 mt-4">
                 {[1, 2, 3, 4].map((s) => (
                   <div
                     key={s}
-                    className={`flex-1 h-2 rounded-full transition-all ${
-                      s <= step ? 'bg-blue-600' : 'bg-slate-200'
+                    className={`flex-1 h-1.5 rounded-full transition-all ${
+                      s <= step ? 'bg-teal-700' : 'bg-slate-200'
                     }`}
                   />
                 ))}
               </div>
-              <div className="flex justify-between text-sm text-slate-600 mt-2">
+              <div className="flex justify-between text-xs uppercase tracking-wider text-slate-500 mt-2">
                 <span>Servicio</span>
-                <span>Fecha y Hora</span>
+                <span>Fecha</span>
                 <span>Mascota</span>
                 <span>Pago</span>
               </div>

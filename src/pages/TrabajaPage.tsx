@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import Footer from '../components/Footer';
+import type { PublicPageId } from '../components/public/PublicSiteShell';
 import { Input } from '../components/ui/input';
 import { 
   Heart, 
@@ -25,10 +26,11 @@ import {
 } from 'lucide-react';
 
 interface TrabajaPageProps {
-  onNavigate: (page: 'home' | 'adopcion' | 'paseos' | 'cursos' | 'hoteleria' | 'trabaja') => void;
+  onNavigate: (page: PublicPageId) => void;
+  embedded?: boolean;
 }
 
-export default function TrabajaPage({ onNavigate }: TrabajaPageProps) {
+export default function TrabajaPage({ onNavigate, embedded }: TrabajaPageProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [formData, setFormData] = useState({
     nombre: '',
@@ -133,7 +135,7 @@ export default function TrabajaPage({ onNavigate }: TrabajaPageProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Navbar */}
+      {!embedded && (
       <nav className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-b border-border shadow-sm">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
@@ -185,9 +187,10 @@ export default function TrabajaPage({ onNavigate }: TrabajaPageProps) {
           </div>
         </div>
       </nav>
+      )}
 
       {/* Hero Section */}
-      <section className="relative h-[500px] flex items-center justify-center overflow-hidden mt-16">
+      <section className={`relative h-[500px] flex items-center justify-center overflow-hidden ${embedded ? '' : 'mt-16'}`}>
         <div className="absolute inset-0">
           <img 
             src="https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=1920&h=1080&fit=crop" 
@@ -527,8 +530,7 @@ export default function TrabajaPage({ onNavigate }: TrabajaPageProps) {
         </div>
       </section>
 
-      {/* Footer */}
-      <Footer />
+      {!embedded && <Footer />}
     </div>
   );
 }

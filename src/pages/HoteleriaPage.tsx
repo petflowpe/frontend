@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import Footer from '../components/Footer';
+import type { PublicPageId } from '../components/public/PublicSiteShell';
 import { 
   Heart, 
   Phone,
@@ -30,10 +31,13 @@ import {
 } from 'lucide-react';
 
 interface HoteleriaPageProps {
-  onNavigate: (page: 'home' | 'adopcion' | 'paseos' | 'cursos' | 'hoteleria' | 'trabaja') => void;
+  onNavigate: (page: PublicPageId) => void;
+  embedded?: boolean;
+  onBookAppointment?: () => void;
 }
 
-export default function HoteleriaPage({ onNavigate }: HoteleriaPageProps) {
+export default function HoteleriaPage({ onNavigate, embedded, onBookAppointment }: HoteleriaPageProps) {
+  const openBooking = () => onBookAppointment?.();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<'estandar' | 'premium' | 'vip'>('premium');
 
@@ -173,7 +177,7 @@ export default function HoteleriaPage({ onNavigate }: HoteleriaPageProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Navbar */}
+      {!embedded && (
       <nav className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-b border-border shadow-sm">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
@@ -206,7 +210,7 @@ export default function HoteleriaPage({ onNavigate }: HoteleriaPageProps) {
                 <Phone className="w-4 h-4" />
                 +51 (1) 123-4567
               </a>
-              <Button size="sm" className="bg-primary hover:bg-primary/90">
+              <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={openBooking}>
                 <Calendar className="w-4 h-4 mr-2" />
                 Reservar
               </Button>
@@ -224,9 +228,10 @@ export default function HoteleriaPage({ onNavigate }: HoteleriaPageProps) {
           </div>
         </div>
       </nav>
+      )}
 
       {/* Hero Section */}
-      <section className="relative h-[500px] flex items-center justify-center overflow-hidden mt-16">
+      <section className={`relative h-[500px] flex items-center justify-center overflow-hidden ${embedded ? '' : 'mt-16'}`}>
         <div className="absolute inset-0">
           <img 
             src="https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=1920&h=1080&fit=crop" 
@@ -250,7 +255,7 @@ export default function HoteleriaPage({ onNavigate }: HoteleriaPageProps) {
               Un hogar lejos de casa con atención profesional, amor y diversión
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg" className="text-lg px-8 h-14 bg-white text-green-700 hover:bg-white/90">
+              <Button size="lg" className="text-lg px-8 h-14 bg-white text-green-700 hover:bg-white/90" onClick={openBooking}>
                 <Calendar className="w-5 h-5 mr-2" />
                 Reservar Ahora
               </Button>
@@ -366,6 +371,7 @@ export default function HoteleriaPage({ onNavigate }: HoteleriaPageProps) {
                     <Button 
                       className="w-full h-12" 
                       variant={plan.popular ? 'default' : 'outline'}
+                      onClick={openBooking}
                     >
                       Reservar {plan.name}
                     </Button>
@@ -545,7 +551,7 @@ export default function HoteleriaPage({ onNavigate }: HoteleriaPageProps) {
               Dale a tu mascota las vacaciones que se merece mientras tú disfrutas las tuyas
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg" className="text-lg px-12 h-14 bg-white text-green-700 hover:bg-white/90 shadow-lg">
+              <Button size="lg" className="text-lg px-12 h-14 bg-white text-green-700 hover:bg-white/90 shadow-lg" onClick={openBooking}>
                 <Calendar className="w-5 h-5 mr-2" />
                 Reservar Ahora
               </Button>
@@ -558,8 +564,7 @@ export default function HoteleriaPage({ onNavigate }: HoteleriaPageProps) {
         </div>
       </section>
 
-      {/* Footer */}
-      <Footer />
+      {!embedded && <Footer />}
     </div>
   );
 }

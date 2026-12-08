@@ -182,17 +182,11 @@ export function FinancialManagement() {
   }, [invoices, appointments, purchases, movements, vehicles, clients, sessions, selectedMonth]);
 
   return (
-    <div className="p-4 sm:p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold flex items-center gap-2">
-            <BarChart3 className="h-7 w-7 text-primary" />
-            Gestión Financiera
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Consolidado real conectado a Facturación, Caja, Compras, Citas y Flota del período {selectedMonth}.
-          </p>
-        </div>
+    <div className="vf-page animate-fade-in">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Consolidado de Facturación, Caja, Compras, Citas y Flota · período {selectedMonth}
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           <input
             type="month"

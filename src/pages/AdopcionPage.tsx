@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import Footer from '../components/Footer';
+import type { PublicPageId } from '../components/public/PublicSiteShell';
 import { Input } from '../components/ui/input';
 import { 
   Heart, 
@@ -35,10 +36,13 @@ interface Pet {
 }
 
 interface AdopcionPageProps {
-  onNavigate: (page: 'home' | 'adopcion' | 'paseos' | 'cursos' | 'hoteleria' | 'trabaja' | 'movilvet') => void;
+  onNavigate: (page: PublicPageId) => void;
+  embedded?: boolean;
+  onBookAppointment?: () => void;
 }
 
-export default function AdopcionPage({ onNavigate }: AdopcionPageProps) {
+export default function AdopcionPage({ onNavigate, embedded, onBookAppointment }: AdopcionPageProps) {
+  const openBooking = () => onBookAppointment?.();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'Pequeño' | 'Mediano' | 'Grande'>('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -187,7 +191,7 @@ export default function AdopcionPage({ onNavigate }: AdopcionPageProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Navbar */}
+      {!embedded && (
       <nav className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-b border-border shadow-sm">
         <div className="container mx-auto px-4">
           <div className="flex items-center justify-between h-16">
@@ -220,7 +224,7 @@ export default function AdopcionPage({ onNavigate }: AdopcionPageProps) {
                 <Phone className="w-4 h-4" />
                 +51 (1) 123-4567
               </a>
-              <Button size="sm" className="bg-primary hover:bg-primary/90">
+              <Button size="sm" className="bg-primary hover:bg-primary/90" onClick={openBooking}>
                 <Calendar className="w-4 h-4 mr-2" />
                 Reservar
               </Button>
@@ -238,9 +242,10 @@ export default function AdopcionPage({ onNavigate }: AdopcionPageProps) {
           </div>
         </div>
       </nav>
+      )}
 
       {/* Hero Section */}
-      <section className="relative h-[500px] flex items-center justify-center overflow-hidden mt-16">
+      <section className={`relative h-[500px] flex items-center justify-center overflow-hidden ${embedded ? '' : 'mt-16'}`}>
         <div className="absolute inset-0">
           <img 
             src="https://images.unsplash.com/photo-1721227319522-553452acea54?w=1920&h=1080&fit=crop" 
@@ -494,7 +499,7 @@ export default function AdopcionPage({ onNavigate }: AdopcionPageProps) {
               Agenda una visita y conoce a tu futuro mejor amigo
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg" className="text-lg px-12 h-14 bg-white text-rose-600 hover:bg-white/90 shadow-lg">
+              <Button size="lg" className="text-lg px-12 h-14 bg-white text-rose-600 hover:bg-white/90 shadow-lg" onClick={openBooking}>
                 Solicitar Adopción
               </Button>
               <Button size="lg" variant="outline" className="text-lg px-12 h-14 border-2 border-white text-white hover:bg-white hover:text-rose-600">
@@ -506,8 +511,7 @@ export default function AdopcionPage({ onNavigate }: AdopcionPageProps) {
         </div>
       </section>
 
-      {/* Footer */}
-      <Footer />
+      {!embedded && <Footer />}
     </div>
   );
 }

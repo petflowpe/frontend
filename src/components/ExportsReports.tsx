@@ -587,21 +587,15 @@ export function ExportsReports() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent flex items-center gap-3">
-          📊 Informes y Exportaciones
-        </h1>
-        <p className="text-muted-foreground text-lg mt-1">
-          {reports.length} informes disponibles para exportación en Excel
-        </p>
-      </div>
+    <div className="vf-page animate-fade-in">
+      <p className="text-sm text-muted-foreground">
+        {reports.length} informes disponibles para exportación en Excel
+      </p>
 
-      <Alert className="border-blue-200 bg-blue-50 dark:bg-blue-950/20">
-        <Database className="h-4 w-4 text-blue-600" />
-        <AlertTitle className="text-blue-800 dark:text-blue-300">Exportación con datos reales</AlertTitle>
-        <AlertDescription className="text-blue-700 dark:text-blue-400">
+      <Alert className="border-info/30 bg-info/10">
+        <Database className="h-4 w-4 text-info" />
+        <AlertTitle>Exportación con datos reales</AlertTitle>
+        <AlertDescription>
           Los informes marcados con «Datos reales» consultan el servidor según el rango de fechas.
           El resto del catálogo se irá conectando en próximas versiones.
         </AlertDescription>

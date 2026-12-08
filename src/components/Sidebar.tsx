@@ -4,12 +4,13 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Star,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { useIsMobile } from './ui/use-mobile';
 import { canAccessModule } from '../utils/permissions';
 import { NAV_SECTIONS, type NavItem, type NavSection } from '../config/navigation';
+import { useAppearanceOptional } from '../context/AppearanceContext';
 
 interface SidebarProps {
   activeTab: string;
@@ -63,7 +64,14 @@ export function Sidebar({
   mobileOpen,
   onMobileOpenChange,
 }: SidebarProps) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  const appearance = useAppearanceOptional();
+  const [localCollapsed, setLocalCollapsed] = useState(false);
+  const isCollapsed = appearance?.sidebarCollapsed ?? localCollapsed;
+  const setIsCollapsed = (v: boolean | ((prev: boolean) => boolean)) => {
+    const next = typeof v === 'function' ? v(isCollapsed) : v;
+    if (appearance) appearance.setSidebarCollapsed(next);
+    else setLocalCollapsed(next);
+  };
   const isMobile = useIsMobile();
 
   const [expandedSections, setExpandedSections] = useState<Set<string>>(() => {
@@ -194,12 +202,12 @@ export function Sidebar({
                     showExpanded ? 'rounded-xl' : 'rounded-xl justify-center px-2'
                   } ${
                     isActive
-                      ? 'border border-cyan-400/40 bg-slate-800/60 text-white'
-                      : 'border border-transparent text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                      ? 'vf-sidebar-active border border-sidebar-primary/35 text-sidebar-accent-foreground'
+                      : 'border border-transparent text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-white/[0.06]'
                   }`}
                   title={!showExpanded ? item.label : undefined}
                 >
-                  <Icon className={`h-[1.15rem] w-[1.15rem] shrink-0 ${item.color ?? 'text-slate-400'}`} strokeWidth={1.5} />
+                  <Icon className={`h-[1.15rem] w-[1.15rem] shrink-0 ${item.color ?? 'text-sidebar-foreground/70'}`} strokeWidth={1.5} />
                   {showExpanded && (
                     <>
                       <span className="font-medium text-sm truncate flex-1">{item.label}</span>
@@ -234,30 +242,30 @@ export function Sidebar({
                 showExpanded ? `rounded-xl px-3 ${depth > 0 ? 'py-2' : ''}` : 'rounded-xl justify-center px-2'
               } ${
                 currentActiveTab === item.id
-                  ? 'border border-cyan-400/55 bg-slate-800/75 text-white shadow-[0_0_18px_-4px_rgba(34,211,238,0.45),inset_0_1px_0_rgba(255,255,255,0.06)] ring-1 ring-cyan-400/20'
-                  : 'border border-transparent text-slate-400 hover:text-white hover:bg-white/[0.06]'
+                  ? 'vf-sidebar-active border border-sidebar-primary/40 text-sidebar-accent-foreground'
+                  : 'border border-transparent text-sidebar-foreground/65 hover:text-sidebar-foreground hover:bg-white/[0.06]'
               }`}
               title={!showExpanded ? item.label : undefined}
             >
               <Icon
-                className={`h-[1.15rem] w-[1.15rem] shrink-0 transition-opacity ${item.color ?? 'text-slate-400'} ${
+                className={`h-[1.15rem] w-[1.15rem] shrink-0 transition-opacity ${item.color ?? 'text-sidebar-foreground/70'} ${
                   currentActiveTab === item.id ? 'opacity-100' : 'opacity-85 group-hover:opacity-100'
                 }`}
                 strokeWidth={1.5}
               />
               {showExpanded && (
                 <>
-                  <span className={`font-medium text-sm truncate flex-1 min-w-0 ${currentActiveTab === item.id ? 'text-white' : ''}`}>
+                  <span className={`font-medium text-sm truncate flex-1 min-w-0 ${currentActiveTab === item.id ? 'text-sidebar-accent-foreground' : ''}`}>
                     {item.label}
                   </span>
                   <div className="flex items-center gap-2 shrink-0 ml-auto">
                     {item.badge && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md border bg-slate-800/80 text-slate-200 border-slate-600/60">
+                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-md border bg-black/20 text-sidebar-foreground/90 border-sidebar-border">
                         {item.badge}
                       </span>
                     )}
                     {currentActiveTab === item.id && (
-                      <span className="h-2 w-2 rounded-full bg-cyan-400 shadow-[0_0_12px_2px_rgba(34,211,238,0.85)]" aria-hidden />
+                      <span className="h-2 w-2 rounded-full bg-sidebar-primary shadow-[0_0_12px_2px_color-mix(in_srgb,var(--sidebar-primary)_70%,transparent)]" aria-hidden />
                     )}
                   </div>
                 </>
@@ -274,13 +282,15 @@ export function Sidebar({
           className="p-4 h-full w-full flex flex-col overflow-y-auto sidebar-scroll-on-hover relative"
         >
           <div className="mb-8 mt-2 flex items-center space-x-3 px-2">
-            <div className="w-9 h-9 bg-gradient-to-tr from-cyan-500 to-indigo-600 rounded-xl shadow-lg shadow-cyan-500/30 flex items-center justify-center ring-2 ring-cyan-400/25">
+            <div className="w-9 h-9 rounded-xl flex items-center justify-center ring-2 ring-sidebar-primary/30 shadow-lg" style={{ backgroundImage: 'var(--gradient-primary)' }}>
               <Heart className="h-5 w-5 text-white fill-white" />
             </div>
             {showExpanded && (
               <div>
-                <h1 className="text-lg font-bold text-white tracking-tight leading-none">PetFlow</h1>
-                <p className="text-[10px] font-semibold text-cyan-400/90 uppercase tracking-wider mt-0.5">Pro Dashboard</p>
+                <div className="text-lg font-bold text-sidebar-foreground tracking-tight leading-none" style={{ fontFamily: 'var(--vf-font-display)' }}>
+                  VetFlow
+                </div>
+                <p className="text-[10px] font-semibold text-sidebar-primary uppercase tracking-wider mt-0.5">Enterprise</p>
               </div>
             )}
           </div>
@@ -301,14 +311,16 @@ export function Sidebar({
                       type="button"
                       onClick={() => onToggleSection(section.id)}
                       className={`w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-[0.2em] mb-2 px-3 py-1 rounded-lg transition-colors ${
-                        section.highlight ? 'text-cyan-400/80 hover:bg-white/5' : 'text-slate-500 hover:bg-white/5'
+                        section.highlight
+                          ? 'text-sidebar-primary hover:bg-white/5'
+                          : 'text-sidebar-foreground/45 hover:bg-white/5 hover:text-sidebar-foreground/70'
                       }`}
                     >
                       <span>{section.label}</span>
                       <ChevronDown className={`h-3 w-3 transition-transform ${sectionOpen ? 'rotate-180' : ''}`} />
                     </button>
                   ) : (
-                    <div className="h-px bg-slate-700/50 my-2 mx-2" />
+                    <div className="h-px bg-sidebar-border my-2 mx-2" />
                   )}
 
                   {(sectionOpen || !showExpanded) && (
@@ -335,14 +347,19 @@ export function Sidebar({
 
           {showExpanded && (
             <div className="mt-auto pt-6">
-              <div className="rounded-xl p-3 border border-cyan-500/25 bg-slate-900/60 shadow-[0_0_20px_-8px_rgba(34,211,238,0.35)]">
+              <div className="rounded-xl p-3 border border-sidebar-primary/25 bg-black/20">
                 <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-gradient-to-br from-cyan-500 to-blue-600 rounded-lg flex items-center justify-center ring-1 ring-white/10">
-                    <Star className="h-4 w-4 text-white fill-white" />
+                  <div
+                    className="w-8 h-8 rounded-lg flex items-center justify-center ring-1 ring-white/10"
+                    style={{ backgroundImage: 'var(--gradient-primary)' }}
+                  >
+                    <Sparkles className="h-4 w-4 text-white" />
                   </div>
-                  <div>
-                    <p className="font-bold text-sm text-white">PetFlow Pro</p>
-                    <p className="text-[10px] text-slate-400">v2.2</p>
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-sidebar-foreground truncate">
+                      {user?.company?.name || user?.company_name || 'Organización'}
+                    </p>
+                    <p className="text-[10px] text-sidebar-foreground/50">VetFlow Enterprise</p>
                   </div>
                 </div>
               </div>
@@ -372,7 +389,7 @@ export function Sidebar({
             aria-hidden={!mobileOpen}
           />
           <aside
-            className={`fixed inset-y-0 left-0 w-[280px] sm:w-[320px] bg-[#0f172a] border-r border-slate-800/90 z-[100] transform transition-transform duration-300 ease-in-out shadow-xl shadow-black/40 ${
+            className={`fixed inset-y-0 left-0 w-[280px] sm:w-[320px] bg-sidebar text-sidebar-foreground border-r border-sidebar-border z-[100] transform transition-transform duration-300 ease-in-out shadow-xl shadow-black/40 ${
               mobileOpen ? 'translate-x-0' : '-translate-x-full'
             }`}
             style={{ visibility: mobileOpen ? 'visible' : 'hidden', pointerEvents: mobileOpen ? 'auto' : 'none' }}
@@ -402,7 +419,7 @@ export function Sidebar({
       )}
 
       <aside
-        className={`${isCollapsed ? 'w-20' : 'w-64'} hidden md:flex bg-[#0f172a] border-r border-slate-800/90 transition-all duration-300 relative h-screen flex-col shadow-lg shadow-black/30 z-50`}
+        className={`${isCollapsed ? 'w-20' : 'w-64'} hidden md:flex bg-sidebar text-sidebar-foreground border-r border-sidebar-border transition-all duration-300 relative h-screen flex-col shadow-lg shadow-black/30 z-50`}
       >
         <button
           type="button"

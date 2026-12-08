@@ -837,15 +837,12 @@ export function VehicleManagement({ currentUser }: VehicleManagementProps = {}) 
   }, [vehiclesForUI, expenses, maintenanceHistory]);
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl text-primary">Gestión de Vehículos</h1>
-          <p className="text-muted-foreground">Administra tu flota de vehículos móviles y su mantenimiento</p>
-        </div>
-        <div className="flex gap-2">
-          {/* Configuración unificada de marcas y modelos */}
+    <div className="vf-page animate-fade-in">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <p className="text-sm text-muted-foreground max-w-2xl">
+          Flota móvil, mantenimiento y configuración de marcas/modelos
+        </p>
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             onClick={() => {

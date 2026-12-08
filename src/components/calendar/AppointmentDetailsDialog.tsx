@@ -187,7 +187,7 @@ export function AppointmentDetailsDialog({
 
         <div className="space-y-6">
           {/* Main Info */}
-          <div className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950/20 dark:to-purple-950/20 p-4 rounded-lg border">
+          <div className="bg-muted/50 p-4 rounded-lg border border-border">
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <div className="flex items-center gap-2 text-muted-foreground text-sm mb-1">

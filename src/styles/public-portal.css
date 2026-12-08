@@ -1,0 +1,95 @@
+/* Portal público SmartPet — identidad corporativa premium (scoped) */
+.sp-public {
+  --sp-ink: #0b1220;
+  --sp-ink-soft: #1a2433;
+  --sp-platinum: #e8edf2;
+  --sp-mist: #f4f6f8;
+  --sp-gold: #b8956c;
+  --sp-gold-bright: #d4b483;
+  --sp-teal: #0f766e;
+  --sp-teal-deep: #115e59;
+  --sp-line: rgba(11, 18, 32, 0.1);
+  --sp-glow: rgba(15, 118, 110, 0.18);
+
+  --background: var(--sp-mist);
+  --foreground: var(--sp-ink);
+  --card: #ffffff;
+  --card-foreground: var(--sp-ink);
+  --popover: #ffffff;
+  --popover-foreground: var(--sp-ink);
+  --primary: var(--sp-teal);
+  --primary-foreground: #ffffff;
+  --secondary: var(--sp-ink-soft);
+  --secondary-foreground: #f8fafc;
+  --muted: #e7ebf0;
+  --muted-foreground: #5b6777;
+  --accent: var(--sp-gold);
+  --accent-foreground: var(--sp-ink);
+  --border: var(--sp-line);
+  --input: #ffffff;
+  --ring: var(--sp-teal);
+  --radius: 0.35rem;
+
+  font-family: "Manrope", system-ui, sans-serif;
+  color: var(--foreground);
+  background: var(--background);
+  min-height: 100vh;
+}
+
+.sp-public .sp-display {
+  font-family: "Syne", "Manrope", sans-serif;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+}
+
+.sp-public .sp-brand {
+  font-family: "Syne", "Manrope", sans-serif;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
+
+.sp-public .sp-nav {
+  background: rgba(244, 246, 248, 0.82);
+  backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--sp-line);
+}
+
+.sp-public .sp-hero-veil {
+  background:
+    linear-gradient(105deg, rgba(11, 18, 32, 0.88) 12%, rgba(11, 18, 32, 0.45) 55%, rgba(11, 18, 32, 0.25) 100%),
+    radial-gradient(ellipse at 70% 40%, var(--sp-glow), transparent 55%);
+}
+
+.sp-public .sp-panel {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--sp-line);
+  backdrop-filter: blur(10px);
+}
+
+.sp-public .sp-cta-primary {
+  background: linear-gradient(135deg, var(--sp-teal) 0%, var(--sp-teal-deep) 100%);
+  color: #fff;
+  box-shadow: 0 10px 30px rgba(15, 118, 110, 0.28);
+}
+
+.sp-public .sp-cta-primary:hover {
+  filter: brightness(1.05);
+}
+
+.sp-public .sp-cta-gold {
+  background: linear-gradient(135deg, var(--sp-gold-bright), var(--sp-gold));
+  color: var(--sp-ink);
+}
+
+.sp-public .sp-grid-bg {
+  background-color: var(--sp-mist);
+  background-image:
+    linear-gradient(rgba(11, 18, 32, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(11, 18, 32, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.sp-public .sp-footer {
+  background: var(--sp-ink);
+  color: #d7dee8;
+}

@@ -622,18 +622,11 @@ export function Staff({ currentUser, currentUserId, companyId }: StaffProps = {}
   }
 
   return (
-    <div className="p-6 space-y-6">
-      {/* Cabecera */}
+    <div className="vf-page animate-fade-in">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-primary flex items-center gap-2">
-            <Users className="h-6 w-6" />
-            Personal y Equipo
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Administra usuarios, roles, puestos, centros de costo, horarios y acceso a unidades vehiculares
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground max-w-xl">
+          Usuarios, roles, puestos, centros de costo, horarios y acceso a unidades
+        </p>
 
         <div className="flex flex-wrap items-center gap-2">
           {/* Botón Configurar Roles (BD real) */}
